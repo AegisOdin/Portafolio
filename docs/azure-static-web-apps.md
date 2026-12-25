@@ -18,8 +18,9 @@ The site is a static Astro build, so it is served by Azure Static Web Apps on th
 
 1. Installs pnpm and Node from the versions pinned in the workflow.
 2. Runs `pnpm install --frozen-lockfile` and `pnpm build`.
-3. Checks that `dist/` has `index.html`, `404.html` and `staticwebapp.config.json`.
-4. Uploads `dist/` with `Azure/static-web-apps-deploy` (`skip_app_build: true`, so Azure does not build again).
+3. Copies `dist/.well-known/api-catalog` to `api-catalog.linkset` (see below).
+4. Checks that `dist/` has `index.html`, `404.html`, `staticwebapp.config.json` and that copy.
+5. Uploads `dist/` with `Azure/static-web-apps-deploy` (`skip_app_build: true`, so Azure does not build again).
 
 A pull request against `master` gets its own preview URL, posted as a comment on the PR, and the preview is removed when the PR closes.
 
@@ -30,7 +31,7 @@ A pull request against `master` gets its own preview URL, posted as a comment on
 - Security headers: HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`.
 - RFC 8288 `Link` header pointing agents to `/index.md`, `/llms.txt`, the API catalog and the sitemap.
 - `/sitemap.xml` redirects to `/sitemap-index.xml`.
-- Markdown and linkset content types for `/index.md`, `/llms.txt` and `/.well-known/api-catalog`.
+- `/index.md` is served as `text/markdown`. Static Web Apps sets `Content-Type` only by file extension, so `/.well-known/api-catalog` is rewritten to the `.linkset` copy the workflow makes, which is served as `application/linkset+json`. `/llms.txt` is served as `text/plain`; changing `.txt` would also change `robots.txt`.
 - Long-lived cache for fingerprinted files in `/_astro/`.
 - Unknown paths return the custom `404.html` with status 404.
 

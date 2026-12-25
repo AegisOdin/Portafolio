@@ -48,10 +48,15 @@ jobs:
       - name: Build Astro site
         run: pnpm build
 
+      # Static Web Apps sets Content-Type by file extension only, so the
+      # extensionless API catalog gets a .linkset copy that the config rewrites to.
+      - name: Prepare API catalog for Static Web Apps
+        run: cp dist/.well-known/api-catalog dist/.well-known/api-catalog.linkset
+
       - name: Check build output
         run: |
           set -euo pipefail
-          for f in index.html 404.html staticwebapp.config.json; do
+          for f in index.html 404.html staticwebapp.config.json .well-known/api-catalog.linkset; do
             test -f "dist/$f" || { echo "Missing dist/$f"; exit 1; }
           done
 
