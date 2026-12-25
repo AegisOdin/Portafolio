@@ -1,7 +1,11 @@
-name: Deploy to Azure VM
+name: Deploy to Azure Static Web Apps
 
 on:
   push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches:
       - master
   workflow_dispatch:
@@ -12,15 +16,15 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: write
 
 env:
   NODE_VERSION: 22.12.0
   PNPM_VERSION: 10.27.0
-  DEPLOY_ROOT: /var/www/portfolio
-  SITE_DOMAIN: odingarra.dev
 
 jobs:
   deploy:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
 
     steps:
@@ -44,70 +48,31 @@ jobs:
       - name: Build Astro site
         run: pnpm build
 
-      - name: Setup SSH
-        env:
-          AZURE_SSH_KEY: ${{ secrets.AZURE_SSH_KEY }}
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-          AZURE_VM_PORT: ${{ secrets.AZURE_VM_PORT }}
+      - name: Check build output
         run: |
           set -euo pipefail
+          for f in index.html 404.html staticwebapp.config.json; do
+            test -f "dist/$f" || { echo "Missing dist/$f"; exit 1; }
+          done
 
-          : "${AZURE_SSH_KEY:?Missing AZURE_SSH_KEY secret}"
-          : "${AZURE_VM_HOST:?Missing AZURE_VM_HOST secret}"
-          AZURE_VM_PORT="${AZURE_VM_PORT:-22}"
+      # Pull requests get their own preview URL; pushes to master go to production.
+      - name: Deploy to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: dist
+          skip_app_build: true
+          skip_api_build: true
 
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$AZURE_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "$AZURE_VM_PORT" -H "$AZURE_VM_HOST" >> ~/.ssh/known_hosts
+  close_preview:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
 
-          echo "AZURE_VM_PORT=$AZURE_VM_PORT" >> "$GITHUB_ENV"
-
-      - name: Deploy static files
-        env:
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
-        run: |
-          set -euo pipefail
-
-          : "${AZURE_VM_USER:?Missing AZURE_VM_USER secret}"
-          : "${AZURE_VM_HOST:?Missing AZURE_VM_HOST secret}"
-
-          RELEASE_DIR="$DEPLOY_ROOT/releases/$GITHUB_SHA"
-          SSH_TARGET="$AZURE_VM_USER@$AZURE_VM_HOST"
-          SSH_COMMAND="ssh -i ~/.ssh/id_ed25519 -p $AZURE_VM_PORT"
-
-          $SSH_COMMAND "$SSH_TARGET" "mkdir -p '$RELEASE_DIR'"
-          rsync -az --delete -e "$SSH_COMMAND" dist/ "$SSH_TARGET:$RELEASE_DIR/"
-          $SSH_COMMAND "$SSH_TARGET" "ln -sfnT '$RELEASE_DIR' '$DEPLOY_ROOT/current' && test -f '$DEPLOY_ROOT/current/index.html'"
-
-      - name: Sync Nginx config
-        env:
-          AZURE_VM_HOST: ${{ secrets.AZURE_VM_HOST }}
-          AZURE_VM_USER: ${{ secrets.AZURE_VM_USER }}
-        run: |
-          set -euo pipefail
-
-          : "${AZURE_VM_USER:?Missing AZURE_VM_USER secret}"
-          : "${AZURE_VM_HOST:?Missing AZURE_VM_HOST secret}"
-
-          SSH_TARGET="$AZURE_VM_USER@$AZURE_VM_HOST"
-          SSH_COMMAND="ssh -i ~/.ssh/id_ed25519 -p $AZURE_VM_PORT"
-          SCP_COMMAND="scp -i ~/.ssh/id_ed25519 -P $AZURE_VM_PORT"
-
-          # Render template locally so the VM never sees placeholders.
-          RENDERED="$(mktemp)"
-          sed -e "s|__DOMAIN__|$SITE_DOMAIN|g" \
-              -e "s|__DEPLOY_ROOT__|$DEPLOY_ROOT|g" \
-              ops/nginx/portfolio.conf > "$RENDERED"
-
-          $SCP_COMMAND "$RENDERED" "$SSH_TARGET:/tmp/portfolio.nginx"
-          rm -f "$RENDERED"
-
-          # Install + validate + reload via the sudoers entry from bootstrap.
-          $SSH_COMMAND "$SSH_TARGET" "set -e; \
-            sudo /usr/bin/install -m 0644 -o root -g root /tmp/portfolio.nginx /etc/nginx/sites-available/portfolio; \
-            sudo /usr/sbin/nginx -t; \
-            sudo /bin/systemctl reload nginx; \
-            rm -f /tmp/portfolio.nginx"
+    steps:
+      - name: Remove the pull request preview
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: close

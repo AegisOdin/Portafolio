@@ -1,5 +1,7 @@
 # CI/CD to Azure VM
 
+> **Historical.** Since December 2026 the site deploys to Azure Static Web Apps; see [azure-static-web-apps.md](azure-static-web-apps.md). This guide and `ops/` describe the earlier VM setup (Nginx, SSH deploys) and are kept for reference.
+
 This project builds a static Astro site into `dist/` and deploys that folder to an Ubuntu Azure VM running Nginx.
 
 ## 1. Prepare Azure networking
