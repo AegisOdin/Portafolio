@@ -11,197 +11,15 @@ import AnomalyGame from "../components/AnomalyGame.astro";
 import ScrollAtmosphere from "../components/ScrollAtmosphere.astro";
 import MatrixSentinel from "../components/MatrixSentinel.astro";
 import { i18n, type Lang } from "../i18n";
+import { contact, experience, projects, skills } from "../data/cv";
 
 const lang: Lang = "es";
 const t = i18n[lang];
 
 const SITE_URL = "https://odingarra.dev";
 
-const projects = [
-  {
-    slug: "spa-be-perfect",
-    name: "Spa Be Perfect",
-    org: "Flama Agency",
-    role: "Full Stack · autónomo",
-    period: "nov 2025 — ago 2026",
-    summary:
-      t["proj-0-summary"],
-    stack: [
-      "Nuxt",
-      "Vue",
-      "TypeScript",
-      "Strapi v5",
-      "JWT",
-      "Socket.IO",
-      "AWS S3",
-      "MySQL",
-    ],
-    prod: "https://appbeperfect.com",
-    status: "PROD",
-  },
-  {
-    slug: "sim-cle",
-    name: "SIM-CLE",
-    org: "Instituto Tecnológico de Morelia · Depto. de Idiomas",
-    role: "Full Stack · remoto",
-    period: "ene 2026 — jun 2026",
-    summary:
-      "Sistema institucional para centralizar inscripciones, gestión de grupos y seguimiento de alumnos del Centro de Lenguas. Frontend reactivo con Livewire y backend en Laravel.",
-    stack: ["Laravel", "Livewire", "PHP", "REST API", "Java", "GitLab", "GitHub", "Git"],
-    prod: "https://sim-cle.morelia.tecnm.mx/login",
-    status: "COMPLETED",
-  },
-  {
-    slug: "wiki-tekniu",
-    name: "Wiki Tekniu",
-    org: "Tekniu México",
-    role: "Full Stack · híbrido",
-    period: "mar 2026 — actualidad",
-    summary:
-      "Sitio interno para consultar la documentación de los repositorios de Tekniu. Frontend y backend desarrollados en TypeScript, con Next.js en el frontend.",
-    stack: ["TypeScript", "Next.js", "React.js"],
-    prod: "https://wiki.tekniu.org/login?from=%2F",
-    status: "INTERNAL",
-  },
-];
-
-const experience = [
-  {
-    id: "tekniu",
-    date: "[mar 2026 — actualidad]",
-    host: "tekniu.mx",
-    url: "https://wiki.tekniu.org/login?from=%2F",
-    role: "FULLSTACK",
-    state: "ACTIVE",
-    mode: "Híbrido · Equipo ágil",
-    title: "Desarrollador Full Stack",
-    org: "Tekniu México",
-    bullets: [
-      t["exp-tekniu-b0"],
-      t["exp-tekniu-b1"],
-      t["exp-tekniu-b2"],
-      t["exp-tekniu-b3"],
-    ],
-    tech: [
-      "JavaScript",
-      "TypeScript",
-      "NestJS",
-      "REST API",
-      "Odoo",
-      "Docker",
-      "Linux",
-      "PostgreSQL",
-      "React.js",
-      "Next.js",
-      "SSH",
-      "XML",
-      "HTML",
-      "CSS",
-    ],
-  },
-  {
-    id: "itm",
-    date: "[ene 2026 — jun 2026]",
-    host: "itm.edu.mx",
-    url: "https://sim-cle.morelia.tecnm.mx/login",
-    role: "FULLSTACK",
-    state: "COMPLETED",
-    mode: "Remoto · Temporal",
-    title: "Programador Full Stack",
-    org: "Instituto Tecnológico de Morelia",
-    bullets: [
-      "Desarrollo del sistema SIM-CLE para el Depto. de Idiomas, frontend y backend.",
-      "Centralización del control de inscripciones, grupos y seguimiento de alumnos.",
-    ],
-    tech: [
-      "Laravel",
-      "Livewire",
-      "PHP",
-      "Java",
-      "REST API",
-      "GitLab",
-      "GitHub",
-      "Git",
-    ],
-  },
-  {
-    id: "flama",
-    date: "[nov 2025 — ago 2026]",
-    host: "flama.agency",
-    url: "https://appbeperfect.com",
-    role: "FULLSTACK",
-    state: "COMPLETED",
-    mode: "Remoto · Autónomo",
-    title: "Programador Full Stack",
-    org: "Flama Agency",
-    bullets: [
-      t["exp-flama-b0"],
-      t["exp-flama-b1"],
-      t["exp-flama-b2"],
-      t["exp-flama-b3"],
-      t["exp-flama-b4"],
-    ],
-    tech: [
-      "Nuxt.js",
-      "Vue.js",
-      "TypeScript",
-      "Strapi",
-      "REST API",
-      "MySQL",
-      "AWS S3",
-      "Socket.IO",
-      "WebSockets",
-      "JWT",
-    ],
-  },
-];
-
-const skills: { key: string; items: string[] }[] = [
-  {
-    key: "Frontend",
-    items: [
-      "JavaScript",
-      "TypeScript",
-      "Vue.js",
-      "Nuxt.js",
-      "React.js",
-      "Next.js",
-      "HTML",
-      "CSS",
-      "Livewire",
-    ],
-  },
-  {
-    key: "Backend",
-    items: [
-      "Node.js",
-      "NestJS",
-      "PHP",
-      "Laravel",
-      "Python",
-      "Java",
-      "Strapi",
-      "REST API",
-      "Socket.IO",
-      "WebSockets",
-      "JWT",
-    ],
-  },
-  { key: "Databases", items: ["SQL", "MySQL", "PostgreSQL"] },
-  {
-    key: "DevOps",
-    items: [
-      "Docker",
-      "AWS",
-      "Microsoft Azure",
-      "AWS S3",
-      "Linux",
-      "SSH",
-    ],
-  },
-  { key: "Vcs", items: ["Git", "GitHub", "GitLab"] },
-  { key: "Other", items: ["Odoo ERP", "XML", "Microsoft Excel"] },
-];
+const featured = projects.filter((p) => p.featured);
+const otherProjects = projects.filter((p) => !p.featured);
 
 const projectList = {
   "@context": "https://schema.org",
@@ -214,11 +32,11 @@ const projectList = {
     position: i + 1,
     item: {
       "@type": "CreativeWork",
-      name: p.name,
-      url: p.prod,
-      description: p.summary,
+      name: p.name[lang],
+      url: p.url,
+      description: p.summary[lang],
       keywords: p.stack.join(", "),
-      about: p.org,
+      about: p.org[lang],
       creator: { "@id": `${SITE_URL}/#person` },
       author: { "@id": `${SITE_URL}/#person` },
       inLanguage: ["es-MX", "en-US"],
@@ -367,13 +185,14 @@ const projectList = {
         </div>
 
         <div class="hero-stack flex flex-wrap gap-2 text-xs">
-          <span class="pill">TS / JS</span>
-          <span class="pill">Vue · Nuxt</span>
+          <span class="pill">Python · FastAPI</span>
+          <span class="pill">Odoo · CFDI 4.0</span>
+          <span class="pill">TypeScript · NestJS</span>
           <span class="pill">React · Next.js</span>
-          <span class="pill">Laravel · Livewire</span>
-          <span class="pill">Node · Strapi</span>
-          <span class="pill">Docker · AWS · Azure</span>
-          <span class="pill">PostgreSQL · MySQL</span>
+          <span class="pill">Vue · Nuxt</span>
+          <span class="pill">Claude API</span>
+          <span class="pill">PostgreSQL · MongoDB</span>
+          <span class="pill">Docker · Kubernetes · Azure</span>
         </div>
 
         <div class="hero-actions flex flex-wrap items-center gap-3">
@@ -452,7 +271,7 @@ const projectList = {
               </div>
               <div class="flex justify-between gap-4">
                 <span class="text-[var(--color-muted)]">edu</span>
-                <span class="text-[var(--color-ink)]">"ITM · 2021-2027"</span>
+                <span class="text-[var(--color-ink)]">"ITM · 2022-2027"</span>
               </div>
               <div class="flex justify-between gap-4">
                 <span class="text-[var(--color-muted)]">langs</span>
@@ -493,21 +312,22 @@ const projectList = {
 
       <div class="grid md:grid-cols-2 gap-6 md:gap-8">
         {
-          projects.map((p, i) => (
+          featured.map((p, i) => (
             <article
-              class={`project-card frame p-6 md:p-7 relative ${i === 0 ? "project-featured md:col-span-2" : ""}`}
+              class={`project-card frame p-6 md:p-7 relative ${i === 0 ? "project-featured md:col-span-2" : ""} ${i === featured.length - 1 && i % 2 === 1 ? "md:col-span-2" : ""}`}
               data-label={`./${p.slug}.md`}
             >
               <div class="project-copy">
               <div class="flex items-start justify-between gap-4 mb-3 flex-wrap">
                 <div class="min-w-0 flex-[1_1_14rem]">
-                  <div class="text-[var(--color-muted)] text-xs uppercase tracking-widest">
-                    {p.org}
+                  <div class="text-[var(--color-muted)] text-xs uppercase tracking-widest" data-i18n={`proj-${p.slug}-org`}>
+                    {t[`proj-${p.slug}-org`]}
                   </div>
                   <h3
                     class={`display ${i === 0 ? "text-5xl md:text-7xl" : "text-4xl md:text-5xl"} text-[var(--color-phosphor)] glow-soft glitch-target mt-1`}
+                    data-i18n={`proj-${p.slug}-name`}
                   >
-                    {p.name}
+                    {t[`proj-${p.slug}-name`]}
                   </h3>
                 </div>
                 <span
@@ -518,23 +338,23 @@ const projectList = {
               </div>
 
               <div class="text-xs text-[var(--color-muted)] mb-4">
-                <span data-i18n={`proj-${i}-role`}>
-                  {t[`proj-${i}-role`] ?? p.role}
+                <span data-i18n={`proj-${p.slug}-role`}>
+                  {t[`proj-${p.slug}-role`]}
                 </span>{" "}
                 ·{" "}
                 <span
                   class="text-[var(--color-ink)]/70"
-                  data-i18n={`proj-${i}-period`}
+                  data-i18n={`proj-${p.slug}-period`}
                 >
-                  {t[`proj-${i}-period`] ?? p.period}
+                  {t[`proj-${p.slug}-period`]}
                 </span>
               </div>
 
               <p
                 class="text-sm md:text-[0.9375rem] text-[var(--color-ink)]/85 leading-relaxed mb-5"
-                data-i18n={`proj-${i}-summary`}
+                data-i18n={`proj-${p.slug}-summary`}
               >
-                {t[`proj-${i}-summary`] ?? p.summary}
+                {t[`proj-${p.slug}-summary`]}
               </p>
 
               <div class="flex flex-wrap gap-1.5 mb-5">
@@ -543,16 +363,16 @@ const projectList = {
                 ))}
               </div>
 
-              {p.prod && (
+              {p.url && (
                 <a
-                  href={p.prod}
+                  href={p.url}
                   target="_blank"
                   rel="noopener"
                   data-access-link
-                  data-access-host={p.prod.replace(/^https?:\/\//, "").replace(/\/.*$/, "")}
+                  data-access-host={new URL(p.url).host}
                   class="project-link inline-flex items-center gap-2 text-sm"
                 >
-                  <span class="sigil">↗</span> {new URL(p.prod).host}
+                  <span class="sigil">↗</span> {new URL(p.url).host}{p.url.startsWith(contact.github) && new URL(p.url).pathname}
                 </a>
               )}
               </div>
@@ -570,6 +390,36 @@ const projectList = {
           ))
         }
       </div>
+
+      <h3 class="project-more-title" data-i18n="projects.more">{t["projects.more"]}</h3>
+      <ul class="project-more">
+        {
+          otherProjects.map((p) => (
+            <li>
+              <div>
+                <h4 data-i18n={`proj-${p.slug}-name`}>{t[`proj-${p.slug}-name`]}</h4>
+                <span class="text-[var(--color-muted)] text-xs" data-i18n={`proj-${p.slug}-org`}>{t[`proj-${p.slug}-org`]}</span>
+              </div>
+              <div>
+                <p data-i18n={`proj-${p.slug}-summary`}>{t[`proj-${p.slug}-summary`]}</p>
+                <p class="text-[var(--color-muted)] text-xs">{p.stack.join(" · ")}</p>
+                {p.url && (
+                  <a
+                    href={p.url}
+                    target="_blank"
+                    rel="noopener"
+                    data-access-link
+                    data-access-host={new URL(p.url).host}
+                    class="project-link inline-flex items-center gap-2 text-xs"
+                  >
+                    <span class="sigil">↗</span> {new URL(p.url).host}{p.url.startsWith(contact.github) && new URL(p.url).pathname}
+                  </a>
+                )}
+              </div>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
     <!-- ============ EXPERIENCE ============ -->
@@ -591,11 +441,11 @@ const projectList = {
             experience.map((e, i) => (
               <details open={i === 0} class="experience-entry group border-b border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)] last:border-b-0 py-2">
                 <summary class="cursor-pointer list-none flex flex-wrap items-center gap-x-4 gap-y-1 md:grid md:grid-cols-[13rem_10rem_auto_1fr_auto] hover:bg-[color-mix(in_srgb,var(--color-phosphor)_5%,transparent)] -mx-2 px-2 py-1.5 rounded-sm">
-                  <span class="text-[var(--color-muted)]" data-i18n={`exp-${e.id}-date`}>{t[`exp-${e.id}-date`] ?? e.date}</span>
+                  <span class="text-[var(--color-muted)]" data-i18n={`exp-${e.id}-date`}>{t[`exp-${e.id}-date`]}</span>
                   <span class="text-[var(--color-phosphor)] w-40 truncate">
                     {e.host}
                   </span>
-                  <span class="pill !text-[0.625rem]">[{e.role}]</span>
+                  <span class="pill !text-[0.625rem]">[FULLSTACK]</span>
                   <span
                     class={`text-xs ${e.state === "ACTIVE" ? "text-[var(--color-amber)]" : "text-[var(--color-phosphor)]"}`}
                   >
@@ -611,26 +461,58 @@ const projectList = {
                       class="text-[var(--color-amber)]"
                       data-i18n={`exp-${e.id}-title`}
                     >
-                      {t[`exp-${e.id}-title`] ?? e.title}
+                      {t[`exp-${e.id}-title`]}
                     </span>
                     <span class="text-[var(--color-muted)]">
                       {" "}
                       · {e.org} ·{" "}
                       <span data-i18n={`exp-${e.id}-mode`}>
-                        {t[`exp-${e.id}-mode`] ?? e.mode}
+                        {t[`exp-${e.id}-mode`]}
                       </span>
                     </span>
                   </div>
-                  <ul class="list-none space-y-1">
-                    {e.bullets.map((b, bi) => (
-                      <li class="flex gap-2 text-[0.8125rem]">
-                        <span class="sigil shrink-0">—</span>
-                        <span data-i18n={`exp-${e.id}-b${bi}`}>
-                          {t[`exp-${e.id}-b${bi}`] ?? b}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  {e.intro && (
+                    <p class="text-[0.8125rem] text-[var(--color-muted)]" data-i18n={`exp-${e.id}-intro`}>
+                      {t[`exp-${e.id}-intro`]}
+                    </p>
+                  )}
+                  {e.highlights && (
+                    <>
+                      <ul class="list-none space-y-1">
+                        {e.highlights.map((_, hi) => (
+                          <li class="flex gap-2 text-[0.8125rem]">
+                            <span class="sigil shrink-0">—</span>
+                            <span data-i18n={`exp-${e.id}-h${hi}`}>{t[`exp-${e.id}-h${hi}`]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p class="pt-3 text-xs text-[var(--color-muted)]" data-i18n="experience.more">{t["experience.more"]}</p>
+                    </>
+                  )}
+                  {e.groups.map((g, gi) => {
+                    const key = `exp-${e.id}-g${gi}`;
+                    const list = (
+                      <ul class="list-none space-y-1">
+                        {g.bullets.map((_, bi) => (
+                          <li class="flex gap-2 text-[0.8125rem]">
+                            <span class="sigil shrink-0">—</span>
+                            <span data-i18n={`${key}-b${bi}`}>{t[`${key}-b${bi}`]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                    if (!g.title) return list;
+                    return (
+                      <details class="experience-group">
+                        <summary>
+                          <span class="experience-group-marker" aria-hidden="true">▸</span>
+                          <span data-i18n={key}>{t[key]}</span>
+                          <span class="text-[var(--color-muted)] text-xs">({g.bullets.length})</span>
+                        </summary>
+                        {list}
+                      </details>
+                    );
+                  })}
                   <div class="flex flex-wrap gap-1.5 pt-1">
                     {e.tech.map((t) => (
                       <span class="pill !text-[0.625rem]">{t}</span>
@@ -676,11 +558,11 @@ const projectList = {
                 class="skill-title"
                 data-i18n={`skills.${cat.key}`}
               >
-                {t[`skills.${cat.key}`] ?? cat.key}
+                {t[`skills.${cat.key}`]}
               </h3>
               <ul class="skill-items">
                 {cat.items.map((s) => (
-                  <li class="skill-item">{s}</li>
+                  <li class="skill-item" data-i18n={`skill-${s}`}>{t[`skill-${s}`]}</li>
                 ))}
               </ul>
             </div>
@@ -949,7 +831,15 @@ const projectList = {
                 >
                   tel
                 </div>
-                <a href="tel:+5214432143605">+52 1 443 214 3605</a>
+                <a href={contact.phoneHref}>{contact.phone}</a>
+              </div>
+              <div>
+                <div
+                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
+                >
+                  github
+                </div>
+                <a href={contact.github} target="_blank" rel="noopener">github.com/AegisOdin</a>
               </div>
               <div>
                 <div
@@ -1140,8 +1030,8 @@ const projectList = {
       sections.forEach((section) => section.classList.add("in"));
     }
 
-    // Uptime since first visit (or since 2021-08-01 as career start)
-    const start = new Date("2021-08-01T00:00:00Z").getTime();
+    // Uptime since first visit (or since 2022-08-01 as career start)
+    const start = new Date("2022-08-01T00:00:00Z").getTime();
     const upt = document.getElementById("uptime");
     function tick() {
       const ms = Date.now() - start;

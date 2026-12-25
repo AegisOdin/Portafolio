@@ -1,5 +1,6 @@
 ---
 import "../styles/globals.css";
+import { contact, skills } from "../data/cv";
 interface Props {
   title?: string;
   description?: string;
@@ -8,7 +9,7 @@ interface Props {
 const SITE_URL = "https://odingarra.dev";
 const {
   title = "Neftali Odín García Ramírez — Full Stack Developer · Morelia, MX",
-  description = "Desarrollador Full Stack en Morelia y estudiante de Ingeniería en Sistemas Computacionales (2021–2027). TypeScript, Node.js, NestJS, Next.js, Vue, Laravel y Odoo ERP.",
+  description = "Desarrollador Full Stack y Odoo en Morelia, estudiante de Ingeniería en Sistemas Computacionales (2022–2027). Python, FastAPI, TypeScript, NestJS, React, Vue y PostgreSQL.",
   image = "/og.png",
 } = Astro.props;
 
@@ -26,29 +27,21 @@ const person = {
   jobTitle: "Full Stack Developer",
   description,
   email: "mailto:odingarra@gmail.com",
-  telephone: "+52-1-443-214-3605",
+  telephone: contact.phone,
   address: {
     "@type": "PostalAddress",
     addressLocality: "Morelia",
     addressRegion: "Michoacán",
     addressCountry: "MX",
   },
-  sameAs: [
-    "https://www.linkedin.com/in/neftali-odin-garcia-ramirez-605536327/",
-  ],
+  sameAs: [contact.github, contact.linkedin],
   affiliation: {
     "@type": "CollegeOrUniversity",
     name: "Instituto Tecnológico de Morelia",
     sameAs: "https://www.morelia.tecnm.mx/",
   },
   knowsLanguage: ["Spanish (native or bilingual)", "English (professional working proficiency)"],
-  knowsAbout: [
-    "JavaScript", "TypeScript", "Vue.js", "Nuxt.js", "React.js", "Next.js", "HTML", "CSS",
-    "Node.js", "NestJS", "Laravel", "PHP", "Python", "Java", "Strapi", "REST API",
-    "Socket.IO", "WebSockets", "JWT", "Livewire", "SQL", "MySQL", "PostgreSQL",
-    "Docker", "Microsoft Azure", "AWS", "AWS S3", "Linux", "SSH", "Git", "GitHub", "GitLab",
-    "Odoo ERP", "XML", "Microsoft Excel", "Full Stack Web Development",
-  ],
+  knowsAbout: [...skills.flatMap((s) => s.items), "Full Stack Web Development"],
   hasOccupation: {
     "@type": "Occupation",
     name: "Full Stack Web Developer",
@@ -56,7 +49,7 @@ const person = {
       "@type": "City",
       name: "Morelia, Michoacán, Mexico",
     },
-    skills: "JavaScript, TypeScript, Vue.js, Nuxt.js, React.js, Next.js, NestJS, Laravel, Node.js, Strapi, Odoo ERP, Docker, Microsoft Azure, AWS S3, PostgreSQL, MySQL, SQL, WebSockets, JWT",
+    skills: skills.filter((s) => s.key !== "Coursework").flatMap((s) => s.items).join(", "),
   },
   hasCredential: {
     "@type": "EducationalOccupationalCredential",
@@ -105,7 +98,7 @@ const profilePage = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content="Neftali Odín García Ramírez" />
-    <meta name="keywords" content="Neftali Odín, Neftali Odin Garcia, Odin Garcia Ramirez, full stack developer Morelia, desarrollador full stack México, TypeScript developer, Vue developer, Nuxt developer, React developer, Next.js developer, Laravel developer, Node.js developer, Strapi developer, Odoo developer, Morelia Michoacán developer, hire full stack developer, portfolio Neftali Odin" />
+    <meta name="keywords" content="Neftali Odín, Neftali Odin Garcia, Odin Garcia Ramirez, full stack developer Morelia, desarrollador full stack México, TypeScript developer, Vue developer, Nuxt developer, React developer, Next.js developer, Laravel developer, Node.js developer, Strapi developer, Odoo developer, Morelia Michoacán developer, Python developer, FastAPI developer, NestJS developer, hire full stack developer, portfolio Neftali Odin" />
     <meta name="theme-color" content="#0a0e0a" />
     <meta name="color-scheme" content="dark light" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />

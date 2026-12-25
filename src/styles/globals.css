@@ -684,8 +684,20 @@ main > section:not(#hero) { padding-block: clamp(3.75rem, 7vw, 6.5rem); }
 .system-connector { color: var(--accent); padding: 0.25rem 0.85rem; font-size: 0.75rem; }
 .experience-entry { padding-block: 0.875rem; }
 .experience-entry summary { min-height: 2.75rem; }
-.experience-entry[open] summary { color: var(--accent); }
+.experience-entry[open] > summary { color: var(--accent); }
 .experience-entry li { line-height: 1.85; }
+.project-more-title { margin: 3.5rem 0 1rem; font-size: 0.9375rem; font-weight: 400; color: var(--color-amber); }
+.project-more { list-style: none; margin: 0; padding: 0; font-size: 0.8125rem; line-height: 1.7; }
+.project-more > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem 2rem; padding-block: 1rem; border-top: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.project-more h4 { font-size: 0.9375rem; font-weight: 700; color: var(--accent); }
+.project-more p { max-width: 75ch; }
+@media (min-width: 768px) { .project-more > li { grid-template-columns: 13rem minmax(0, 1fr); } }
+.experience-group > summary { display: flex; align-items: center; gap: 0.625rem; cursor: pointer; list-style: none; color: var(--color-ink); }
+.experience-group > summary::-webkit-details-marker { display: none; }
+.experience-group > summary:hover, .experience-group[open] > summary { color: var(--accent); }
+.experience-group-marker { transition: transform 150ms; }
+.experience-group[open] .experience-group-marker { transform: rotate(90deg); }
+.experience-group > ul { padding-bottom: 0.75rem; }
 .skills-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 3rem; }
 .skill-category { min-width: 0; padding-block: 1.5rem; border-top: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
 .skill-title { margin-bottom: 1rem; font-size: 0.9375rem; font-weight: 400; color: var(--color-amber); }

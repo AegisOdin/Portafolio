@@ -19,7 +19,7 @@ Personal portfolio of Neftali Odín García Ramírez. Astro 6 + Tailwind 4 stati
 
 Single-page portfolio. Everything renders from `src/pages/index.astro` — no router, no content collections, no SSR.
 
-- **Data inlined in page frontmatter.** `projects`, `experience`, and `skills` literals at the top of `src/pages/index.astro` are mapped into sections. To add/edit a portfolio entry, edit those literals — no CMS or markdown source.
+- **Profile data lives in `src/data/cv.ts`** (ES + EN): summary, experience, projects, skills, education, contact. It feeds the page, the i18n dictionary, `/index.md`, `/llms.txt` (endpoints in `src/pages/`) and the CV PDF. Edit entries only there, then run `node scripts/gen-cv-pdf.ts` to refresh the PDF (needs Chrome). Other UI copy stays in `src/i18n.ts`.
 - **Layout chain:** `src/layouts/BaseLayout.astro` wraps every page. Imports `src/styles/globals.css`, loads Google Fonts (JetBrains Mono + VT323), applies `scanlines crt` body classes that drive CRT overlay effects.
 - **Components** (`src/components/`) are presentational Astro fragments: `BootSequence`, `CommandBar` (exposes `window.__cmd` API used by hero buttons and Konami easter egg), `SectionHeader`.
 - **Styling system:** Tailwind 4 via Vite plugin (`@tailwindcss/vite`) — no `tailwind.config`. Design tokens are CSS custom properties in `@theme {}` inside `globals.css` (`--color-phosphor`, `--color-amber`, `--color-bg`, etc.). `--accent` is theme-swappable via `:root[data-theme="amber|magenta"]`. Custom utility classes (`.frame`, `.pill`, `.glow`, `.aberrate`, `.typewrite`, `.wipe`, `.glitch`, `.grid-bg`, `.display`, `.sigil`) defined in `globals.css` — prefer these over reimplementing the look in Tailwind.
