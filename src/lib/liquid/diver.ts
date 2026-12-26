@@ -78,7 +78,7 @@ const SKIN_FRAGMENT = /* glsl */ `
     if (vRegion < 0.5) tone -= seam * 0.5;
 
     // Ink that runs over the body swallows the light
-    float ink = texture2D(uInk, pool(gl_FragCoord.xy / uView, uDrift)).r;
+    float ink = texture2D(uInk, pool(gl_FragCoord.xy / uView)).r;
     tone *= 1.0 - 0.45 * smoothstep(0.35, 1.0, ink) * soft;
 
     // The outline is dark on the page and catches light over the ink, so the silhouette never gets lost
@@ -298,7 +298,7 @@ export class Diver {
 
     this.matrices = new THREE.DataTexture(new Float32Array(this.bones.length * 16), 4, this.bones.length, THREE.RGBAFormat, THREE.FloatType);
     this.shared = {
-      uBones: { value: this.matrices }, uTime: { value: 0 }, uUnit: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uInk: { value: null }, uSwap: { value: new THREE.Vector2(1, 0) }, uDrift: { value: 0 },
+      uBones: { value: this.matrices }, uTime: { value: 0 }, uUnit: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uInk: { value: null }, uSwap: { value: new THREE.Vector2(1, 0) }, uDrift: { value: 0 }, uMargin: { value: 0 },
       cShade: { value: new THREE.Vector3() }, cLight: { value: new THREE.Vector3() }, cSpark: { value: new THREE.Vector3() }, cRim: { value: new THREE.Vector3() }, cLine: { value: new THREE.Vector3() },
     };
     const material = (layer: number, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) => {
@@ -319,14 +319,14 @@ export class Diver {
     for (const node of [...this.layers.flatMap((g) => g.children), this.mask]) node.frustumCulled = false;
   }
 
-  /** Eases the body towards a pose (or cuts to it) and adds the swimming motion on top unless `still`. */
-  update(time: number, dt: number, pose: PoseName, look: { x: number; y: number }, cut = false, still = false) {
+  /** Eases the body towards a pose (or cuts to it), turns it into the dive by `dive`, and adds the swimming motion on top unless `still`. */
+  update(time: number, dt: number, pose: PoseName, dive: number, look: { x: number; y: number }, cut = false, still = false) {
     const follow = cut ? 1 : 1 - Math.exp(-2.6 * dt), target = this.poses[pose];
     const sway = (name: string, x: number, y = 0, z = 0) => {
       const bone = this.current.get(name);
       if (bone) bone.quaternion.multiply(this.turn.setFromEuler(this.euler.set(x, y, z)));
     };
-    this.bones.forEach((bone, i) => { this.base[i] ??= target[i].clone(); this.base[i].slerp(target[i], follow); bone.quaternion.copy(this.base[i]); });
+    this.bones.forEach((bone, i) => { this.base[i] ??= target[i].clone(); this.base[i].slerp(target[i], follow); bone.quaternion.copy(this.base[i]).slerp(this.poses.dive[i], dive); });
     if (!this.current.size) this.bones.forEach((bone) => this.current.set(bone.name, bone));
     const wave = (speed: number, phase: number) => (still ? 0 : Math.sin(time * speed - phase));
     for (const [s, side] of [["L", 0], ["R", Math.PI]] as const) {

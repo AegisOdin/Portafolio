@@ -23,7 +23,7 @@
   /* Every size is in rem, so the whole page grows with the screen: 16px up to a laptop, about 21px at 2560 and 26px at 3840. */
   html { font-size: clamp(100%, min(62.5% + 0.42vw, 2.1svh), 200%); scroll-behavior: smooth; scroll-padding-top: var(--header); background: var(--color-ink); -webkit-text-size-adjust: 100%; }
   /* isolate: the liquid and the flat colors under it sit behind the content (negative z-index) but over the body */
-  body { margin: 0; overflow-x: clip; isolation: isolate; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.55; }
+  body { position: relative; margin: 0; overflow-x: clip; isolation: isolate; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.55; }
   h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; line-height: 1; text-wrap: balance; }
   h1, h2 { font-stretch: 125%; font-weight: 900; letter-spacing: -0.035em; }
   a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
@@ -42,11 +42,12 @@
   /* ------------------------------------------------------------ liquid */
   /* Bottom to top: flat color of each area, one liquid for the whole page, content. Nothing between body and a
      [data-liquid] area may create a stacking context, or its color would cover the liquid. */
-  .liquid { position: fixed; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; opacity: 0; transition: opacity 600ms ease-out; }
+  .liquid-frame { position: absolute; inset: 0; z-index: -1; overflow: hidden; overflow: clip; pointer-events: none; }
+  /* Lies on the page and scrolls with it, except while the stage holds its view. Taller than the screen by MARGIN in page.ts. */
+  .liquid { position: absolute; top: 0; left: 0; width: 100%; height: 120vh; opacity: 0; transition: opacity 600ms ease-out; will-change: transform; }
+  .liquid.is-pinned { position: fixed; }
   .liquid.is-ready { opacity: 1; }
-  /* Phones and tablets (CALM in page.ts): part of the first screen, then a fixed background */
-  .liquid.is-anchored { position: absolute; }
-  .liquid.is-moving { opacity: 0; transition-duration: 200ms; }
+  @media (pointer: coarse) { .liquid { height: 150vh; } }
   [data-liquid] { position: relative; }
   [data-liquid]::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--base); }
   :is([data-liquid="acid"], [data-liquid="reef"]) { --base: var(--color-lime); }
@@ -280,17 +281,14 @@
     .stack-list li:last-child { margin-bottom: 40svh; }
     .about, .contact, .arcade-intro, .footer, .plate--1, .plate--4, .job-body { grid-template-columns: minmax(0, 1fr); }
     .badge { margin-top: 2.5rem; }
-    .contact .form { margin-top: 2.5rem; }
+    /* The form covers the diver up to the chest */
+    .contact-side { grid-template-rows: auto; }
+    .contact-diver { height: 17rem; margin-bottom: 0; }
     .plate { grid-column: 1 / -1; }
     .more > li, .skill-rows > div { grid-template-columns: minmax(0, 1fr); }
     .more a { justify-self: start; text-align: left; }
     .job > summary { grid-template-columns: minmax(0, 1fr); }
     .job-date { justify-self: start; }
-  }
-  /* Without the diver there: same query as CALM in page.ts */
-  @media (max-width: 899px), (pointer: coarse) {
-    .contact-side { grid-template-rows: auto; align-content: start; }
-    .contact-diver { display: none; }
   }
   @media (max-width: 479px) { .hero-role .chip { display: none; } } /* the Perfil badge says it too */
 }

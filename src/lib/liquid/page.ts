@@ -15,11 +15,16 @@ import type { Actor, Frame, Panel, Rect } from "./scene.ts";
 import { contactActor, lostActor, stageActor } from "./shots.ts";
 import { Springs } from "./springs.ts";
 
-/** Phones and tablets: the liquid is only a background, it ignores scroll and touch. */
-const CALM = "(max-width: 899px), (pointer: coarse)";
-/** There it runs behind the text instead of around it, so it stays faint. */
-const FAINT = 0.3;
+/**
+ * The canvas lies on the page and the browser scrolls it with the text; each frame it moves to the screen again.
+ * This much of a screen to spare above and below covers the scroll in between: a flick of the finger goes further
+ * than a wheel. Same in globals.css.
+ */
+const MARGIN = { fine: 0.1, coarse: 0.25 };
+/** Screens above and below where springs open ahead of time. */
+const REACH = 0.8;
 
+const STEP = 1 / 60;
 const TOKENS: Token[] = ["lime", "ink", "paper", "cobalt", "signal"];
 
 const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
@@ -36,7 +41,7 @@ function unwiped(el: HTMLElement): Rect {
 }
 
 export async function mountLiquid(canvas: HTMLCanvasElement, modelUrl: string) {
-  const reduced = media("(prefers-reduced-motion: reduce)"), coarse = media("(pointer: coarse)"), calm = media(CALM);
+  const reduced = media("(prefers-reduced-motion: reduce)"), coarse = media("(pointer: coarse)");
   const [{ createLiquid }, { GLTFLoader }, file] = await Promise.all([
     import("./scene.ts"),
     import("three/addons/loaders/GLTFLoader.js"),
@@ -50,71 +55,89 @@ export async function mountLiquid(canvas: HTMLCanvasElement, modelUrl: string) {
   // ------------------------------------------------------------ page parts
 
   const areas = all("[data-liquid]"), texts = all("[data-dry]"), wells = all("[data-well]");
-  const header = document.querySelector(".site-header"), game = document.querySelector<HTMLElement>("[data-hotfix]");
+  const game = document.querySelector<HTMLElement>("[data-hotfix]");
   const stage = document.querySelector<HTMLElement>("[data-stage]"), view = document.querySelector<HTMLElement>('[data-diver="stage"]');
-  const hero = document.querySelector("#hero"), slides = all("[data-slide]"), layers = all("[data-stage-layer]"), tags = all("[data-stage-tag]");
+  const slides = all("[data-slide]"), layers = all("[data-stage-layer]"), tags = all("[data-stage-tag]");
   const contact = document.querySelector('[data-diver="contact"]'), lost = document.querySelector('[data-diver="lost"]');
-
-  /**
-   * Calm mode only. Anchored: the canvas belongs to the first screen and leaves with it, moved by the browser
-   * itself. Otherwise it stays fixed behind the rest of the page.
-   */
-  let anchored = calm && inFirstScreen(), moving = 0;
-  function inFirstScreen() { return hero ? hero.getBoundingClientRect().bottom > 0 : Boolean(lost); }
-  canvas.classList.toggle("is-anchored", anchored);
-  /** Position on the canvas instead of on the screen. */
-  const onCanvas = (r: Rect): Rect => (anchored ? { ...r, y: r.y + scrollY } : r);
 
   // Only what is on screen, or about to be, gets measured
   const near = new Set<Element>();
-  const watch = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => { if (isIntersecting) near.add(target); else near.delete(target); }), { rootMargin: "60% 0px" });
+  const watch = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => { if (isIntersecting) near.add(target); else near.delete(target); }), { rootMargin: "150% 0px" });
   for (const el of [...areas, ...texts, ...wells]) { near.add(el); watch.observe(el); }
 
-  const springs = new Springs();
+  const springs = new Springs(REACH), tall = () => media("(max-width: 899px)");
   const pointer = { x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0 }, aim = { x: pointer.x, y: pointer.y };
   let lastScroll = scrollY, reading = -1;
+  /**
+   * How far the water has moved up. While the stage holds its view still, so does the water, and the text passes
+   * over it. On phones the hero takes the diver along, so the water only stops once the layers are in place.
+   */
+  function travel() {
+    if (!view || !stage) return { y: scrollY, still: false };
+    const v = box(view), top = -box(stage).y, first = tall() ? Math.min(top, v.h) : 0;
+    return { y: first - v.y, still: Math.abs(v.y) < 0.5 && (!tall() || top > v.h - 0.5) };
+  }
+  let lastTravel = travel().y, pinned = false;
+
+  /** Size of the screen and spare canvas on each side, in CSS pixels. */
+  function measure() {
+    const full = canvas.clientHeight, dpr = window.devicePixelRatio || 1, part = coarse ? MARGIN.coarse : MARGIN.fine;
+    const margin = Math.round(((full * part) / (1 + 2 * part)) * dpr) / dpr;
+    return { w: canvas.clientWidth, h: full - 2 * margin, margin };
+  }
+  let size = measure();
 
   function stageDiver(h: number, blocks: Rect[]): Actor | null {
     reading = -1;
     if (!stage || !view || !slides.length) return null;
-    const s = onCanvas(box(stage)), v = calm ? { ...box(view), y: 0 } : box(view);
-    if (calm ? s.y + s.h < 0 : v.y + v.h < 0 || v.y > h) return null;
+    const s = box(stage), v = box(view);
     blocks.push(s); // no springs around the figure: it brings its own ink
+    if (v.y + v.h < 0 || v.y > h) return null;
     const shot = Number(stage.dataset.shot) || 0, slide = slides[shot];
-    const title = onCanvas(box(slide.querySelector(".hero-title")!)), copy = onCanvas(box(slide.querySelector(".hero-copy")!));
+    const title = box(slide.querySelector(".hero-title")!), copy = box(slide.querySelector(".hero-copy")!);
     reading = layers.findLastIndex((el) => el.getBoundingClientRect().top <= h * 0.55);
-    const tall = media("(max-width: 899px)"), beside = tall ? title : copy;
-    return stageActor({ w: v.w, h: v.h, tall, left: beside.x + beside.w, bottom: copy.y - s.y, top: v.y, from: s.y, to: s.y + s.h }, shot, calm ? (anchored ? 0 : 2) : -s.y / v.h, calm ? -1 : reading);
+    const beside = tall() ? title : copy;
+    return stageActor({ w: v.w, h: v.h, tall: tall(), left: beside.x + beside.w, bottom: copy.y - s.y, top: v.y, from: s.y, to: s.y + s.h }, shot, -s.y / v.h, reading);
   }
 
   function slotDiver(el: Element | null, h: number, blocks: Rect[], pose: typeof contactActor): Actor | null {
     if (!el) return null;
-    const { x: left, y: top, w: width, h: height } = onCanvas(box(el));
-    if (!height || top + height < -0.3 * h || top > 1.3 * h) return null;
+    const { x: left, y: top, w: width, h: height } = box(el);
+    if (!height) return null;
     blocks.push({ x: left, y: top, w: width, h: height });
+    if (top + height < -0.3 * h || top > 1.3 * h) return null;
     return pose({ left, top, width, height });
   }
 
   /** Measures the page. Nothing in here writes to the DOM. */
   function read(dt: number): Frame {
-    const w = canvas.clientWidth, h = canvas.clientHeight, scroll = calm ? 0 : scrollY - lastScroll, background = calm && !anchored;
+    size = measure();
+    const { w, h } = size, page = scrollY - lastScroll, now = travel(), scroll = now.y - lastTravel;
     lastScroll = scrollY;
-    const panels = areas.filter((el) => near.has(el)).map((el): Panel => ({ ...onCanvas(unwiped(el)), palette: el.dataset.liquid as PaletteName }));
-    const dry = background ? [] : texts.filter((el) => near.has(el) && !el.closest("[data-slide]:not(.is-active, .is-leaving), details:not([open]) > :not(summary)")).map((el) => onCanvas(box(el))).filter((r) => r.w > 0 && r.h > 0 && r.y < 1.4 * h && r.y + r.h > -0.4 * h);
-    const blocks = header ? [...dry, box(header)] : [...dry];
-    const actor = stageDiver(h, blocks) ?? (calm ? null : slotDiver(contact, h, blocks, contactActor)) ?? slotDiver(lost, h, blocks, lostActor);
-    springs.update(dt, scroll, calm ? [] : wells.filter((el) => near.has(el)).map(box), blocks, w, h);
+    lastTravel = now.y;
+    pinned = now.still;
+    const panels = areas.filter((el) => near.has(el)).map((el): Panel => ({ ...unwiped(el), palette: el.dataset.liquid as PaletteName }));
+    const inside = (r: Rect, extra: number) => r.y < (1.4 + extra) * h && r.y + r.h > (-0.4 - extra) * h;
+    const around = texts.filter((el) => near.has(el) && !el.closest("[data-slide]:not(.is-active, .is-leaving), details:not([open]) > :not(summary)")).map(box).filter((r) => r.w > 0 && r.h > 0 && inside(r, REACH));
+    const dry = around.filter((r) => inside(r, 0)), blocks = [...around];
+    const actor = stageDiver(h, blocks) ?? slotDiver(contact, h, blocks, contactActor) ?? slotDiver(lost, h, blocks, lostActor);
+    const open = wells.filter((el) => near.has(el)).map(box);
+    springs.update(reduced ? 1 : dt, page, open, blocks, w, h);
+    // The faster the scroll, the more they work: nothing is left to grow in view once it stops
+    for (let i = Math.min(90, (Math.abs(page) / h) * 60); i > 1; i--) springs.update(STEP, 0, open, blocks, w, h);
 
     const limit = 4 * h, speed = (from: number, to: number) => (dt > 0 ? Math.max(-limit, Math.min(limit, (to - from) / dt)) : 0);
     Object.assign(pointer, { vx: speed(pointer.x, aim.x), vy: speed(pointer.y, aim.y), x: aim.x, y: aim.y });
-    return { dt, panels, dry, actor, pointer, scroll, springs: springs.list, strength: background ? FAINT : 1 };
+    return { dt, panels, dry, actor, pointer, scroll, springs: pinned ? [] : springs.near(h), bleed: !pinned };
   }
 
   // -------------------------------------------------------------- labels
 
   function write({ actor }: Frame) {
-    // In calm mode the figures stay put while the sticky view leaves, so their labels go first
-    const open = Boolean(actor && actor.split > 0.6 && view && !(calm && Math.abs(box(view).y) > 4));
+    canvas.classList.toggle("is-pinned", pinned);
+    canvas.style.transform = `translate3d(0, ${(pinned ? 0 : scrollY) - size.margin}px, 0)`;
+    // Not while the layers are still on their way in: the labels belong to the view, which does not move then
+    const open = Boolean(actor && actor.split > 0.6 && view && (pinned || box(view).y < 0));
     view?.classList.toggle("is-open", open);
     if (!view || !open) return;
     const v = box(view), half = tags.map((tag) => tag.offsetWidth / 2 + 8);
@@ -130,8 +153,9 @@ export async function mountLiquid(canvas: HTMLCanvasElement, modelUrl: string) {
   /** Drops when the graphics card cannot keep up; the liquid is soft, so it hardly shows. */
   let quality = 1;
   function fit() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    liquid.resize(w, h, pixelRatio(w, h, coarse) * quality, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
+    size = measure();
+    const { w, h, margin } = size;
+    liquid.resize(w, h, pixelRatio(w, h, coarse) * quality, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, margin);
   }
   const pace = { sum: 0, count: 0, before: 0, settled: false };
   function watchPace(dt: number) {
@@ -154,7 +178,6 @@ export async function mountLiquid(canvas: HTMLCanvasElement, modelUrl: string) {
   // ---------------------------------------------------------------- loop
 
   let request = 0, last = performance.now(), idle = 0;
-  const STEP = 1 / 60;
 
   function show(frame: Frame) { liquid.draw(frame); write(frame); }
   function tick(now: number) {
@@ -173,30 +196,23 @@ export async function mountLiquid(canvas: HTMLCanvasElement, modelUrl: string) {
     idle = window.setTimeout(() => { const frame = read(STEP); liquid.settle(frame, 90); write(frame); }, 200);
   }
 
-  // The first move and every tap only place the pointer: a jump is not a stroke
-  const place = (event: PointerEvent) => { aim.x = pointer.x = event.clientX; aim.y = pointer.y = event.clientY; };
-  if (!calm) {
-    addEventListener("pointermove", place, { passive: true, once: true });
-    addEventListener("pointerdown", place, { passive: true });
-    addEventListener("pointermove", (event) => { aim.x = event.clientX; aim.y = event.clientY; }, { passive: true });
-  } else addEventListener("scroll", () => {
-    // Fade out, change place, fade in
-    if (moving || inFirstScreen() === anchored) return;
-    canvas.classList.add("is-moving");
-    moving = window.setTimeout(() => {
-      moving = 0;
-      anchored = inFirstScreen();
-      canvas.classList.toggle("is-anchored", anchored);
-      canvas.classList.remove("is-moving");
-      if (reduced) still();
-    }, 220);
-  }, { passive: true });
+  // The first move and every press only place the pointer: a jump is not a stroke. A finger scrolls, so it never stirs
+  let placed = false;
+  const follow = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
+    aim.x = event.clientX; aim.y = event.clientY;
+    if (placed && event.type === "pointermove") return;
+    pointer.x = aim.x; pointer.y = aim.y;
+    placed = true;
+  };
+  addEventListener("pointermove", follow, { passive: true });
+  addEventListener("pointerdown", follow, { passive: true });
   canvas.addEventListener("webglcontextlost", () => { cancelAnimationFrame(request); removeEventListener("scroll", still); canvas.classList.remove("is-ready"); });
 
   fit();
   await liquid.prepare();
   let first = read(STEP);
-  for (let i = 0; i < 40; i++) first = read(STEP); // lets the springs open
+  for (let i = 0; i < 100; i++) first = read(STEP); // lets the springs open
   liquid.settle(first, reduced ? 150 : 24);
   write(first);
   canvas.classList.add("is-ready");

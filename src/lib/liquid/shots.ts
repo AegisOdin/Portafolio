@@ -34,16 +34,16 @@ export const SHOTS: Shot[] = [
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (x: number, from: number, to: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
-const REST = { split: 0, active: -1, gap: 0 };
+const REST = { shot: 0, dive: 0, split: 0, active: -1, gap: 0 };
 
 /**
  * Hero and layers share one figure. `scrolled` counts screens since the top; `active` is the layer being read.
- * Beside the text it stays on screen and turns into the layers. On phones the text would cross it, so it
- * travels with the hero and comes back with the layers.
+ * Beside the text it stays on screen and the scroll itself turns it into the layers: stop, and it stops. On phones the text would cross it, so it
+ * leaves with the hero and the layers come in with their section, already apart.
  */
 export function stageActor(view: View, shot: number, scrolled: number, active: number): Actor {
   const { w, h, tall, left, bottom, top, from, to } = view, { look, [tall ? "tall" : "wide"]: place } = SHOTS[shot];
-  const away = scrolled > (tall ? 0.55 : 0.3), leave = tall ? Number(away) : smooth(scrolled, 0.08, 0.8), split = tall ? smooth(scrolled, 0.7, 1) : smooth(scrolled, 0.45, 0.95);
+  const away = scrolled > (tall ? 0.55 : 0.3), leave = tall ? Number(away) : smooth(scrolled, 0.08, 0.8), split = tall ? Number(away) : smooth(scrolled, 0.45, 0.95);
   const ride = !tall ? 0 : away ? Math.max(0, 1 - scrolled) * h : -scrolled * h;
   const free = tall ? bottom : h, room = tall ? bottom : Math.min(h, w * 0.75), gap = tall ? w * 0.225 : Math.min(w * 0.135, h * 0.27);
   const stack = tall ? { x: w * 0.53, y: h * 0.7, scale: Math.min(h * 0.155, gap * 1.75) } : { x: w * 0.74, y: h * 0.545, scale: Math.min(h * 0.3, gap * 1.7) };
@@ -51,7 +51,7 @@ export function stageActor(view: View, shot: number, scrolled: number, active: n
     key: tall && away ? "layers" : "stage", left: 0, top: top + ride, from, to,
     x: mix(mix(left, w, place.x), stack.x, leave), y: mix(free * place.y, stack.y, leave), scale: mix(room * place.size, stack.scale, leave),
     rx: mix(look.rx, 0.2, leave), ry: mix(look.ry, -0.75, leave), rz: mix(look.rz + (place.tilt ?? 0), PI - (tall ? 0.12 : 0.18), leave),
-    pose: away ? "dive" : look.pose, focus: away ? "body" : look.focus, layer: away ? 0 : look.layer,
+    shot, pose: look.pose, focus: look.focus, dive: leave, layer: away ? 0 : look.layer,
     split, active: split > 0.5 ? active : -1, gap,
   };
 }

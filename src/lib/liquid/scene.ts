@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { Diver, type Focus } from "./diver.ts";
-import { Fluid, OVERSCAN, type Rect } from "./fluid.ts";
+import { Fluid, OVERSCAN, TALL, type Rect } from "./fluid.ts";
 import { PALETTES, isDark, type PaletteName, type Tokens } from "./palettes.ts";
 import type { PoseName } from "./poses.ts";
 import type { Spring } from "./springs.ts";
@@ -16,16 +16,18 @@ export type { Rect } from "./fluid.ts";
 export interface Panel extends Rect { palette: PaletteName }
 
 export interface Actor {
-  /** Appearances with the same key ease into each other; a new key is a cut. */
-  key: string;
+  /** A new key is a cut. With the same key, a new `shot` is an eased move; any other change is followed at once. */
+  key: string; shot: number;
   /** Corner of the page area the diver lives in. Follows the scroll exactly. */
   left: number; top: number;
-  /** Place inside that area and size, in CSS pixels per meter. Eased when the shot changes. */
+  /** Place inside that area and size, in CSS pixels per meter. */
   x: number; y: number; scale: number;
   rx: number; ry: number; rz: number;
   pose: PoseName;
   /** What sits at (x, y). */
   focus: Focus;
+  /** From 0, the pose and focus above, to 1, a full dive around the middle of the body. */
+  dive: number;
   /** Layer that is visible while the body is in one piece: 0 skin, 1 sections, 2 points, 3 nerves. */
   layer: number;
   /** 0 one body, 1 one copy per layer. `active` is the layer being read, or -1. */
@@ -43,11 +45,11 @@ export interface Frame {
   actor: Actor | null;
   /** Position in CSS pixels and speed in CSS pixels per second. */
   pointer: { x: number; y: number; vx: number; vy: number };
-  /** CSS pixels the page moved up since the last frame. */
+  /** CSS pixels the water moved up on screen since the last frame. */
   scroll: number;
+  /** Paint the margins of the canvas too. */
+  bleed: boolean;
   springs: Spring[];
-  /** Opacity of the liquid, 0 to 1. The diver is always solid. */
-  strength: number;
 }
 
 export interface LiquidOptions {
@@ -92,18 +94,21 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
   maskScene.add(maskPlace);
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10);
-  let width = 1, height = 1, ratio = 1, time = 0;
-  /** Time and scroll the simulation still has to catch up with. */
-  let owed = 0, drift = 0;
-  /** Eased copies of what the page asks for. */
-  const now = { key: "", fresh: true, x: 0, y: 0, scale: 1, rx: 0, ry: 0, rz: 0, split: 0, read: [0, 0, 0, 0], show: [1, 0, 0, 0] };
-  const anchor = new THREE.Vector3(), target = new THREE.Vector3();
+  let width = 1, height = 1, margin = 0, ratio = 1, time = 0;
+  /** Time and scroll the simulation still has to catch up with. The pool sits `lag` pixels lower than the screen. */
+  let owed = 0, lag = 0;
+  const MOVES = ["x", "y", "scale", "rx", "ry", "rz"] as const;
+  type Moves = Record<(typeof MOVES)[number], number>;
+  const still = (): Moves => ({ x: 0, y: 0, scale: 0, rx: 0, ry: 0, rz: 0 });
+  /** Where the diver was asked to be, and what is left of the move from the previous shot. */
+  const now = { key: "", shot: 0, fresh: true, split: 0, dive: 0, hurry: 0, asked: still(), left: still(), read: [0, 0, 0, 0], show: [1, 0, 0, 0] };
+  const anchor = { asked: new THREE.Vector3(), left: new THREE.Vector3() }, target = new THREE.Vector3(), middle = new THREE.Vector3();
 
-  /** `unit` is the size of a design pixel, so lines and grain keep their weight on 4K. */
-  function resize(w: number, h: number, pixelRatio: number, unit = 1) {
-    width = Math.max(1, w); height = Math.max(1, h); ratio = pixelRatio;
+  /** `unit` is the size of a design pixel, so lines and grain keep their weight on 4K. `spare`: canvas above and below the screen. */
+  function resize(w: number, h: number, pixelRatio: number, unit = 1, spare = 0) {
+    width = Math.max(1, w); height = Math.max(1, h); ratio = pixelRatio; margin = spare;
     renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    renderer.setSize(width, height + 2 * margin, false);
     // One unit is one CSS pixel at z = 0
     const distance = height / 2 / Math.tan(degToRad(FOV / 2));
     camera.position.z = distance; camera.near = distance * 0.1; camera.far = distance * 3;
@@ -112,7 +117,8 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
     fluid.resize(width / height);
     surface.uniforms.uHeight.value = height * ratio;
     surface.uniforms.uUnit.value = diver.shared.uUnit.value = Math.max(1, unit * ratio);
-    (diver.shared.uView.value as THREE.Vector2).set(width * ratio, height * ratio);
+    (diver.shared.uView.value as THREE.Vector2).set(width * ratio, (height + 2 * margin) * ratio);
+    surface.uniforms.uMargin.value = diver.shared.uMargin.value = margin / height;
     (surface.uniforms.uInkSize.value as THREE.Vector2).set(fluid.ink.read.width, fluid.ink.read.height);
     (surface.uniforms.uReliefSize.value as THREE.Vector2).set(fluid.relief.read.width, fluid.relief.read.height);
   }
@@ -120,43 +126,61 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
   function pose(actor: Actor, pointer: Frame["pointer"], dt: number) {
     const cut = reduced || now.fresh || actor.key !== now.key;
     const fast = cut ? 1 : 1 - Math.exp(-5 * dt), slow = cut ? 1 : 1 - Math.exp(-3.2 * dt);
-    diver.update(time, dt, actor.pose, { x: (pointer.x / width) * 2 - 1, y: 1 - (pointer.y / height) * 2 }, cut, reduced);
-    for (const key of ["x", "y", "scale", "split"] as const) now[key] += (actor[key] - now[key]) * fast;
-    for (const axis of ["rx", "ry", "rz"] as const) now[axis] += (actor[axis] - now[axis]) * slow;
-    anchor.lerp(diver.locate(actor.focus, target), slow);
+    diver.update(time, dt, actor.pose, actor.dive, { x: (pointer.x / width) * 2 - 1, y: 1 - (pointer.y / height) * 2 }, cut, reduced);
+    // Only a change of shot is eased. The scroll moves the diver directly, so it never swings behind the page
+    const { asked, left } = now, moved = !cut && actor.shot !== now.shot;
+    diver.locate(actor.focus, target).lerp(diver.locate("body", middle), actor.dive);
+    if (moved) anchor.left.add(anchor.asked).sub(target);
+    anchor.left.multiplyScalar(1 - slow);
+    anchor.asked.copy(target);
+    for (const key of MOVES) {
+      if (moved) left[key] += asked[key] - actor[key];
+      left[key] *= 1 - (key[0] === "r" ? slow : fast);
+      asked[key] = actor[key];
+    }
+    const at = (key: keyof Moves) => asked[key] + left[key];
+    // How fast the scroll is turning the diver. No ink meanwhile, or every stop would leave clouds still on the move
+    const turning = cut || !dt ? 0 : Math.min(1, ((Math.abs(actor.dive - now.dive) + Math.abs(actor.split - now.split)) / dt) * 3);
+    now.hurry = cut ? 0 : Math.max(turning, now.hurry * Math.exp(-4 * dt));
+    now.dive = actor.dive;
+    now.split = actor.split;
     now.key = actor.key;
+    now.shot = actor.shot;
     now.fresh = false;
 
-    const bob = reduced ? 0 : Math.sin(time * 0.7) * now.scale * 0.018;
-    diver.leak.value = 1 - 0.55 * now.split;
-    diver.mask.position.copy(anchor).negate();
+    const bob = reduced ? 0 : Math.sin(time * 0.7) * at("scale") * 0.018;
+    diver.leak.value = (1 - 0.55 * now.split) * (1 - now.hurry);
+    diver.mask.position.copy(anchor.asked).add(anchor.left).negate();
     places.forEach(({ place, turn }, i) => {
       now.read[i] += (Number(actor.active === i) - now.read[i]) * fast;
       now.show[i] += (Number(actor.layer === i) - now.show[i]) * fast;
       const offset = (i - 1.5) * now.split;
       diver.layers[i].position.copy(diver.mask.position);
-      place.position.set(actor.left + now.x + offset * actor.gap - width / 2, height / 2 - actor.top - now.y + bob, 0);
-      place.scale.setScalar(now.scale * (1 + now.read[i] * 0.09 * now.split));
-      turn.rotation.set(now.rx, now.ry + offset * 0.16, now.rz, "ZXY");
+      place.position.set(actor.left + at("x") + offset * actor.gap - width / 2, height / 2 - actor.top - at("y") + bob, 0);
+      place.scale.setScalar(at("scale"));
+      turn.rotation.set(at("rx"), at("ry") + offset * 0.16, at("rz"), "ZXY");
       const visible = Math.max(now.show[i], smoothstep(now.split, 0.04 + i * 0.04, 0.4));
       diver.fades[i].value = visible * (actor.active < 0 || i === 0 ? 1 : 0.42 + 0.58 * now.read[i]);
       place.visible = diver.fades[i].value > 0.01;
     });
   }
 
-  /** `speed` is how fast the page scrolls, in screen heights per second. */
-  function simulate(frame: Frame, speed: number) {
+  /** From a height on screen, in CSS pixels, to a height in the pool. */
+  const depth = (y: number) => 1 - (y + lag) / height;
+
+  /** `shift`: cells the water moves up first. */
+  function simulate(frame: Frame, shift: number) {
     const { body } = fluid;
     body.scissorTest = false;
     renderer.setRenderTarget(body);
     renderer.clear();
     if (frame.actor) {
       // Only the part of the diver that can be seen touches the water. The pool is taller than the screen.
-      const row = (y: number) => Math.round(clamp((1 - y / height + OVERSCAN) / (1 + 2 * OVERSCAN), 0, 1) * body.height), low = row(frame.actor.to);
+      const row = (y: number) => Math.round(clamp((depth(y) + OVERSCAN) / TALL, 0, 1) * body.height), low = row(frame.actor.to);
       body.scissor.set(0, low, body.width, Math.max(0, row(frame.actor.from) - low));
       body.scissorTest = true;
       renderer.setRenderTarget(body);
-      camera.setViewOffset(width, height, 0, -OVERSCAN * height, width, height * (1 + 2 * OVERSCAN));
+      camera.setViewOffset(width, height, 0, -OVERSCAN * height - lag, width, height * TALL);
       // Every copy of the body displaces it
       for (const { place, turn } of places.slice(0, now.split > 0.1 ? 4 : 1)) {
         maskPlace.position.copy(place.position); maskPlace.scale.copy(place.scale); maskTurn.rotation.copy(turn.rotation);
@@ -167,50 +191,60 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
     const { x, y, vx, vy } = frame.pointer;
     fluid.step({
       dt: STEP,
-      pointer: { x: x / height, y: 1 - y / height, vx: vx / height, vy: -vy / height },
-      scroll: speed,
-      springs: frame.springs.map((s) => ({ x: s.x / height, y: 1 - s.y / height, radius: s.radius / height, power: s.power })),
+      pointer: { x: x / height, y: depth(y), vx: vx / height, vy: -vy / height },
+      shift,
+      hurry: frame.actor ? now.hurry : 0,
+      springs: frame.springs.map((s) => ({ x: s.x / height, y: depth(s.y), radius: s.radius / height, power: s.power })),
     });
   }
 
-  function paint({ panels, actor, strength }: Frame) {
+  function paint({ panels, actor, bleed }: Frame) {
     const u = surface.uniforms, s = diver.shared, snap = (v: number) => Math.round(v * ratio) / ratio;
     u.uInk.value = s.uInk.value = fluid.ink.read.texture;
     u.uRelief.value = fluid.relief.read.texture;
     u.uDry.value = fluid.dry.texture;
     u.uTime.value = time;
-    u.uStrength.value = strength;
-    // Scroll that was not simulated yet moves the picture instead, so the liquid never trembles
-    u.uDrift.value = s.uDrift.value = drift / height;
+    // Scroll the pool has not made yet moves the picture instead, so the liquid never trembles
+    u.uDrift.value = s.uDrift.value = lag / height;
+    const first = bleed ? -margin : 0, last = bleed ? height + margin : height, floor = height + margin;
+    camera.setViewOffset(width, height, 0, -margin, width, height + 2 * margin);
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);
     for (const panel of panels) {
       const left = snap(clamp(panel.x, 0, width)), right = snap(clamp(panel.x + panel.w, 0, width));
-      const top = snap(clamp(panel.y, 0, height)), bottom = snap(clamp(panel.y + panel.h, 0, height));
+      const top = snap(clamp(panel.y, first, last)), bottom = snap(clamp(panel.y + panel.h, first, last));
       if (right - left < 1 || bottom - top < 1) continue;
       const colors = PALETTES[panel.palette];
       u.cInk.value = rgb[colors.ink]; u.cRim.value = s.cRim.value = rgb[colors.rim]; u.cLine.value = s.cLine.value = rgb[colors.line];
       u.cSpark.value = s.cSpark.value = rgb[colors.spark]; s.cShade.value = rgb[colors.shade]; s.cLight.value = rgb[colors.light];
       const dark = isDark(colors.base);
       (s.uSwap.value as THREE.Vector2).set(isDark(colors.ink) === dark ? 0 : dark ? -1 : 1, Number(dark));
-      renderer.setScissor(left, height - bottom, right - left, bottom - top);
+      renderer.setScissor(left, floor - bottom, right - left, bottom - top);
       renderer.clear();
       renderer.render(sheetScene, flat);
       const from = Math.max(top, snap(actor?.from ?? Infinity)), to = Math.min(bottom, snap(actor?.to ?? 0));
       if (to - from < 1) continue;
-      renderer.setScissor(left, height - to, right - left, to - from);
+      renderer.setScissor(left, floor - to, right - left, to - from);
       renderer.render(bodyScene, camera);
     }
     renderer.setScissorTest(false);
+    camera.clearViewOffset();
   }
 
   function update(frame: Frame, dt: number) {
     time += dt;
     if (frame.actor) pose(frame.actor, frame.pointer, dt);
     else now.fresh = true;
-    fluid.setDry(frame.dry.map((r) => ({ x: r.x / height, y: 1 - (r.y + r.h) / height, w: r.w / height, h: r.h / height })), DRY_MARGIN);
+  }
+
+  /** Runs the simulation, moving the pool with the page by whole cells. What does not fill one stays in `lag`. */
+  function advance(frame: Frame, steps: number) {
+    const cell = fluid.cell * height, cells = steps ? Math.round(lag / cell) : 0;
+    lag -= cells * cell;
+    fluid.setDry(frame.dry.map((r) => ({ x: r.x / height, y: depth(r.y + r.h), w: r.w / height, h: r.h / height })), DRY_MARGIN);
+    for (let i = 0; i < steps; i++) simulate(frame, i ? 0 : cells);
   }
 
   const tip = new THREE.Vector3();
@@ -235,22 +269,18 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
     }),
     /** Runs the liquid ahead without showing it. */
     settle(frame: Frame, steps: number) {
-      for (let i = 0; i < steps; i++) { update(frame, STEP); simulate(frame, 0); }
-      drift = 0;
+      lag += frame.scroll;
+      for (let i = 0; i < steps; i++) { update(frame, STEP); advance(frame, 1); }
       paint(frame);
     },
     draw(frame: Frame) {
       update(frame, reduced ? 0 : frame.dt);
       // Fixed steps: the liquid moves the same at 60 and at 144 Hz
       owed = Math.min(owed + frame.dt, STEP * 2.5);
-      drift += frame.scroll;
+      lag += frame.scroll;
       const steps = Math.floor(owed / STEP + 1e-6);
-      if (steps) {
-        const speed = drift / height / (steps * STEP);
-        for (let i = 0; i < steps; i++) simulate(frame, speed);
-        owed = Math.max(0, owed - steps * STEP);
-        drift = 0;
-      }
+      advance(frame, steps);
+      owed = Math.max(0, owed - steps * STEP);
       paint(frame);
     },
     dispose() {
