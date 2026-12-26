@@ -1,69 +1,66 @@
 ---
-// ANOMALY — a survivors-style arcade run. Nothing runs until the visitor presses start.
-// Simulation: src/lib/anomaly/engine.ts · drawing: src/lib/anomaly/render.ts
+// HOTFIX: a survivors-style run over a production floor. Nothing runs until the visitor presses start.
+// Simulation: src/lib/hotfix/engine.ts · three.js stage: src/lib/hotfix/stage.ts (loaded on approach)
 ---
 
-<div class="anomaly frame" data-anomaly data-label="/dev/arcade" data-state="ready">
-  <header class="an-header">
-    <span class="an-program"><span aria-hidden="true">⌘</span> anomaly.run</span>
-    <span class="an-status" data-an-status>LISTO</span>
-    <button type="button" class="an-expand" data-an-expand aria-pressed="false" aria-label="Pantalla completa">
-      <span aria-hidden="true" data-an-expand-icon>⤢</span>
-    </button>
-  </header>
-
+<div class="hotfix" data-hotfix data-dry data-state="ready">
   <div
-    class="an-screen"
-    data-an-screen
+    class="hf-screen"
+    data-hf-screen
     tabindex="0"
     role="application"
-    aria-label="ANOMALY, juego de supervivencia. Muévete con WASD o flechas; los ataques son automáticos."
+    aria-label="HOTFIX, juego de supervivencia. Muévete con WASD o flechas; los ataques son automáticos."
   >
-    <canvas class="an-canvas" data-an-canvas aria-hidden="true"></canvas>
+    <canvas class="hf-canvas" data-hf-canvas aria-hidden="true"></canvas>
+    <div class="hf-hurt" aria-hidden="true"></div>
+    <div class="hf-stick" data-hf-stick aria-hidden="true" hidden><span></span></div>
 
-    <div class="an-hud" aria-hidden="true">
-      <div class="an-xp"><span data-an-xp></span></div>
-      <div class="an-hud-row">
-        <div class="an-hp"><span>HP</span><span class="an-bar"><span data-an-hp></span></span></div>
-        <div class="an-clock" data-an-clock>00:00</div>
-        <div class="an-meta"><span data-an-level>LV 01</span><span data-an-kills>✕ 0</span></div>
+    <div class="hf-hud" aria-hidden="true">
+      <div class="hf-xp"><span data-hf-xp></span></div>
+      <div class="hf-hud-row">
+        <div class="hf-hp"><span>SLA</span><span class="hf-bar"><span data-hf-hp></span></span></div>
+        <div class="hf-clock" data-hf-clock>00:00</div>
+        <div class="hf-meta"><span data-hf-level>LV 01</span><span data-hf-kills>✕ 0</span></div>
       </div>
-      <div class="an-boss" data-an-boss hidden>
-        <span>SENTINEL</span>
-        <span class="an-bar"><span data-an-boss-hp></span></span>
+      <div class="hf-boss" data-hf-boss hidden>
+        <span>MONOLITO</span>
+        <span class="hf-bar"><span data-hf-boss-hp></span></span>
       </div>
-      <div class="an-banner" data-an-banner></div>
-      <div class="an-loadout" data-an-loadout></div>
+      <div class="hf-banner" data-hf-banner></div>
+      <div class="hf-loadout" data-hf-loadout></div>
     </div>
 
-    <div class="an-crt" aria-hidden="true"></div>
-
-    <div class="an-overlay" data-an-overlay>
-      <div class="an-panel" data-an-panel>
-        <span class="an-code">[ ANOMALY / v1.0 ]</span>
-        <strong class="an-title">Eres la anomalía.</strong>
-        <p class="an-text">El sistema quiere corregirte. Tus comandos se ejecutan solos: muévete, recoge datos y elige mejoras. Sobrevive 10:00.</p>
-        <noscript><p class="an-text">Activa JavaScript para jugar.</p></noscript>
+    <div class="hf-overlay" data-hf-overlay>
+      <div class="hf-panel" data-hf-panel>
+        <strong class="hf-title">Son las 3 a. m. y producción se cae.</strong>
+        <noscript><p class="hf-text">Activa JavaScript para jugar.</p></noscript>
       </div>
     </div>
   </div>
 
-  <div class="an-footer">
-    <p data-an-help>WASD / flechas · mover — arrastra en pantallas táctiles — Esc · pausa — 1 2 3 · elegir</p>
-    <p class="an-best" data-an-best></p>
+  <div class="hf-footer">
+    <span class="hf-status" data-hf-status>LISTO</span>
+    <p data-hf-help>WASD / flechas para moverte. Arrastra en pantallas táctiles. Esc pausa. 1 2 3 eligen.</p>
+    <p class="hf-best" data-hf-best></p>
+    <button type="button" class="hf-expand" data-hf-expand aria-pressed="false" aria-label="Pantalla completa">
+      <span aria-hidden="true" data-hf-expand-icon>⤢</span>
+    </button>
   </div>
-  <p class="sr-only" aria-live="polite" aria-atomic="true" data-an-live></p>
+  <p class="sr-only" aria-live="polite" aria-atomic="true" data-hf-live></p>
 </div>
 
 <script>
+  import { pixelRatio } from "../lib/pixel-ratio";
   import {
     choose, createGame, drainEvents, setView, update, RUN_SECONDS,
     type Choice, type Game, type GameEvent, type ItemId, type WarningKey,
-  } from "../lib/anomaly/engine";
-  import { Renderer, readPalette, type Stick } from "../lib/anomaly/render";
+  } from "../lib/hotfix/engine";
+  import type { Stage } from "../lib/hotfix/stage";
 
   type UiState = "ready" | "running" | "paused" | "levelup" | "over" | "won";
   type Lang = "es" | "en";
+  /** Touch/drag joystick, in CSS pixels relative to the canvas. */
+  type Stick = { ox: number; oy: number; x: number; y: number; radius: number };
   type ItemCopy = { name: string; text: Record<Lang, string>; levels?: Record<Lang, string[]> };
 
   const ITEMS: Record<ItemId | "reboot", ItemCopy> = {
@@ -127,76 +124,82 @@
 
   const COPY = {
     es: {
-      status: { ready: "LISTO", running: "EN CURSO", paused: "EN PAUSA", levelup: "MEJORA", over: "CORREGIDO", won: "LIBRE" },
-      readyTitle: "Eres la anomalía.",
-      readyText: "El sistema quiere corregirte. Tus comandos se ejecutan solos: muévete, recoge datos y elige mejoras. Sobrevive 10:00.",
-      start: "▶ Iniciar",
-      resume: "▶ Continuar",
-      restart: "↻ Reiniciar",
-      retry: "↻ Otra vez",
-      pausedTitle: "Proceso en pausa.",
-      pausedText: "La simulación espera. Nada se mueve hasta que vuelvas.",
+      status: { ready: "LISTO", running: "EN TURNO", paused: "EN PAUSA", levelup: "MEJORA", over: "CAÍDO", won: "ESTABLE" },
+      readyTitle: "Son las 3 a. m. y producción se cae.",
+      readyText: "Eres la unidad de guardia. Tus comandos se ejecutan solos: muévete, recoge piezas y elige mejoras. Aguanta 10:00, hasta que llegue el turno de la mañana.",
+      start: "Tomar la guardia",
+      resume: "Continuar",
+      restart: "Reiniciar",
+      retry: "Otra guardia",
+      loading: "Preparando el piso…",
+      noWebgl: "Tu navegador no pudo iniciar WebGL. Activa la aceleración por hardware para jugar.",
+      pausedTitle: "Guardia en pausa.",
+      pausedText: "Las fallas esperan. Nada se mueve hasta que vuelvas.",
       levelTitle: "Elige una mejora",
       levelCode: "NIVEL",
-      chestCode: "CORE DUMP · MEJORA EXTRA",
-      overTitle: "Anomalía corregida.",
-      overText: "El sistema te alcanzó. Cada intento te acerca a despertar.",
-      wonTitle: "Has despertado.",
-      wonText: "Diez minutos fuera del control del sistema. No hay cuchara.",
-      time: "tiempo", level: "nivel", kills: "procesos",
+      chestCode: "REFACCIONES / MEJORA EXTRA",
+      overTitle: "Se cayó producción.",
+      overText: "Mañana toca escribir el post mortem. Cada guardia enseña algo.",
+      wonTitle: "Llegó el turno de la mañana.",
+      wonText: "Diez minutos en pie y ningún cliente se enteró. Ve a dormir.",
+      time: "tiempo", level: "nivel", kills: "fallas",
       record: "Nuevo récord",
       best: "Récord",
       weapon: "arma", passive: "módulo", isNew: "nuevo",
-      help: "WASD / flechas · mover — arrastra en pantallas táctiles — Esc · pausa — 1 2 3 · elegir",
-      board: "ANOMALY, juego de supervivencia. Muévete con WASD o flechas; los ataques son automáticos.",
+      boss: "MONOLITO",
+      help: "WASD / flechas para moverte. Arrastra en pantallas táctiles. Esc pausa. 1 2 3 eligen.",
+      board: "HOTFIX, juego de supervivencia. Muévete con WASD o flechas; los ataques son automáticos.",
       expand: "Pantalla completa", collapse: "Salir de pantalla completa",
       warnings: {
-        agents: "⚠ AGENTES EN CAMINO", swarm: "⚠ ENJAMBRE DETECTADO", storm: "⚠ TORMENTA DE GLITCHES",
-        sentinel: "⚠ SENTINEL DETECTADO", purge: "⚠ PURGA FINAL",
+        regressions: "VUELVE UNA REGRESIÓN", swarm: "NULL POR TODOS LADOS", storm: "LLUVIA DE TIMEOUTS",
+        monolith: "SE MUEVE EL MONOLITO", friday: "DEPLOY EN VIERNES",
       } satisfies Record<WarningKey, string>,
-      started: "Partida iniciada.",
-      paused: "Partida en pausa.",
+      started: "Guardia iniciada.",
+      paused: "Guardia en pausa.",
       levelup: (level: number) => `Nivel ${level}. Elige una mejora.`,
-      summary: (time: string, level: number, kills: number) => `Tiempo ${time}, nivel ${level}, ${kills} procesos.`,
+      summary: (time: string, level: number, kills: number) => `Tiempo ${time}, nivel ${level}, ${kills} fallas corregidas.`,
     },
     en: {
-      status: { ready: "READY", running: "RUNNING", paused: "PAUSED", levelup: "UPGRADE", over: "CORRECTED", won: "FREE" },
-      readyTitle: "You are the anomaly.",
-      readyText: "The system wants you corrected. Your commands run on their own: move, collect data and pick upgrades. Survive 10:00.",
-      start: "▶ Start",
-      resume: "▶ Resume",
-      restart: "↻ Restart",
-      retry: "↻ Again",
-      pausedTitle: "Process on hold.",
-      pausedText: "The simulation waits. Nothing moves until you return.",
+      status: { ready: "READY", running: "ON CALL", paused: "PAUSED", levelup: "UPGRADE", over: "DOWN", won: "STABLE" },
+      readyTitle: "It is 3 a.m. and production is failing.",
+      readyText: "You are the on-call unit. Your commands run on their own: move, collect parts and pick upgrades. Hold for 10:00, until the morning shift arrives.",
+      start: "Take the shift",
+      resume: "Resume",
+      restart: "Restart",
+      retry: "Another shift",
+      loading: "Setting up the floor…",
+      noWebgl: "Your browser could not start WebGL. Turn on hardware acceleration to play.",
+      pausedTitle: "Shift on hold.",
+      pausedText: "The faults wait. Nothing moves until you return.",
       levelTitle: "Choose an upgrade",
       levelCode: "LEVEL",
-      chestCode: "CORE DUMP · BONUS UPGRADE",
-      overTitle: "Anomaly corrected.",
-      overText: "The system caught up with you. Every attempt brings you closer to waking up.",
-      wonTitle: "You woke up.",
-      wonText: "Ten minutes outside the system's control. There is no spoon.",
-      time: "time", level: "level", kills: "processes",
+      chestCode: "SPARE PARTS / BONUS UPGRADE",
+      overTitle: "Production went down.",
+      overText: "Tomorrow you write the post mortem. Every shift teaches something.",
+      wonTitle: "The morning shift is here.",
+      wonText: "Ten minutes standing and no customer noticed. Go to sleep.",
+      time: "time", level: "level", kills: "faults",
       record: "New record",
       best: "Best",
       weapon: "weapon", passive: "module", isNew: "new",
-      help: "WASD / arrows · move — drag on touch screens — Esc · pause — 1 2 3 · choose",
-      board: "ANOMALY, a survival game. Move with WASD or arrow keys; attacks are automatic.",
+      boss: "MONOLITH",
+      help: "WASD / arrows to move. Drag on touch screens. Esc pauses. 1 2 3 choose.",
+      board: "HOTFIX, a survival game. Move with WASD or arrow keys; attacks are automatic.",
       expand: "Full screen", collapse: "Exit full screen",
       warnings: {
-        agents: "⚠ AGENTS INBOUND", swarm: "⚠ SWARM DETECTED", storm: "⚠ GLITCH STORM",
-        sentinel: "⚠ SENTINEL DETECTED", purge: "⚠ FINAL PURGE",
+        regressions: "A REGRESSION IS BACK", swarm: "NULL EVERYWHERE", storm: "TIMEOUT STORM",
+        monolith: "THE MONOLITH MOVES", friday: "FRIDAY DEPLOY",
       } satisfies Record<WarningKey, string>,
-      started: "Game started.",
-      paused: "Game paused.",
+      started: "Shift started.",
+      paused: "Shift paused.",
       levelup: (level: number) => `Level ${level}. Choose an upgrade.`,
-      summary: (time: string, level: number, kills: number) => `Time ${time}, level ${level}, ${kills} processes.`,
+      summary: (time: string, level: number, kills: number) => `Time ${time}, level ${level}, ${kills} faults fixed.`,
     },
   };
 
   const STEP = 1 / 60;
-  const RECORD_KEY = "nog_anomaly_best_v1";
-  const OVERLAYS = ["cmdbar", "hire-modal", "matrix-scene", "access-modal", "boot"];
+  const RECORD_KEY = "nog_anomaly_best_v1"; // kept from the first version: same rules, same record
+  const OVERLAYS = ["cmdbar", "hire-modal"];
   const MOVE_KEYS: Record<string, [number, number]> = {
     ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
     ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
@@ -214,30 +217,32 @@
 
   function mount(root: HTMLElement) {
     const $ = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
-    const screen = $<HTMLElement>("[data-an-screen]");
-    const canvas = $<HTMLCanvasElement>("[data-an-canvas]");
-    const overlay = $<HTMLElement>("[data-an-overlay]");
-    const panel = $<HTMLElement>("[data-an-panel]");
-    const statusEl = $<HTMLElement>("[data-an-status]");
-    const expandBtn = $<HTMLButtonElement>("[data-an-expand]");
-    const expandIcon = $<HTMLElement>("[data-an-expand-icon]");
-    const live = $<HTMLElement>("[data-an-live]");
-    const banner = $<HTMLElement>("[data-an-banner]");
+    const screen = $<HTMLElement>("[data-hf-screen]");
+    const canvas = $<HTMLCanvasElement>("[data-hf-canvas]");
+    const overlay = $<HTMLElement>("[data-hf-overlay]");
+    const panel = $<HTMLElement>("[data-hf-panel]");
+    const statusEl = $<HTMLElement>("[data-hf-status]");
+    const expandBtn = $<HTMLButtonElement>("[data-hf-expand]");
+    const expandIcon = $<HTMLElement>("[data-hf-expand-icon]");
+    const live = $<HTMLElement>("[data-hf-live]");
+    const banner = $<HTMLElement>("[data-hf-banner]");
     const hud = {
-      xp: $<HTMLElement>("[data-an-xp]"),
-      hp: $<HTMLElement>("[data-an-hp]"),
-      clock: $<HTMLElement>("[data-an-clock]"),
-      level: $<HTMLElement>("[data-an-level]"),
-      kills: $<HTMLElement>("[data-an-kills]"),
-      boss: $<HTMLElement>("[data-an-boss]"),
-      bossHp: $<HTMLElement>("[data-an-boss-hp]"),
-      loadout: $<HTMLElement>("[data-an-loadout]"),
+      xp: $<HTMLElement>("[data-hf-xp]"),
+      hp: $<HTMLElement>("[data-hf-hp]"),
+      clock: $<HTMLElement>("[data-hf-clock]"),
+      level: $<HTMLElement>("[data-hf-level]"),
+      kills: $<HTMLElement>("[data-hf-kills]"),
+      boss: $<HTMLElement>("[data-hf-boss]"),
+      bossHp: $<HTMLElement>("[data-hf-boss-hp]"),
+      loadout: $<HTMLElement>("[data-hf-loadout]"),
     };
     const html = document.documentElement;
     const reducedQuery = matchMedia("(prefers-reduced-motion: reduce)");
     const coarse = matchMedia("(pointer: coarse)").matches;
 
-    const renderer = new Renderer(canvas, readPalette(html));
+    const stickEl = $<HTMLElement>("[data-hf-stick]");
+    let stage: Stage | null = null;
+    let stageState: "idle" | "loading" | "ready" | "failed" = "idle";
     let game: Game = createGame({ seed: 7 });
     let ui: UiState = "ready";
     let raf = 0;
@@ -269,9 +274,9 @@
     // ------------------------------------------------------------ panels
 
     function actions(...buttons: Array<[string, () => void, boolean?]>) {
-      const row = el("div", "an-actions");
+      const row = el("div", "hf-actions");
       for (const [label, run, primary] of buttons) {
-        const button = el("button", `an-button${primary ? " an-button--primary" : ""}`, label);
+        const button = el("button", `hf-button${primary ? " hf-button--primary" : ""}`, label);
         button.type = "button";
         button.addEventListener("click", run);
         row.append(button);
@@ -281,7 +286,7 @@
 
     function statsBlock() {
       const text = copy();
-      const wrap = el("div", "an-stats");
+      const wrap = el("div", "hf-stats");
       for (const [label, value] of [[text.time, clock(game.time)], [text.level, String(game.player.level)], [text.kills, String(game.kills)]]) {
         const cell = el("div", "");
         cell.append(el("span", "", label), el("strong", "", value));
@@ -293,16 +298,16 @@
     function choiceCard(choice: Choice, index: number) {
       const text = copy();
       const item = ITEMS[choice.id];
-      const button = el("button", "an-choice");
+      const button = el("button", "hf-choice");
       button.type = "button";
       const isWeapon = !!item.levels;
       const detail = choice.isNew || !item.levels ? item.text[lang()] : item.levels[lang()][choice.level - 2] ?? item.text[lang()];
       const tag = choice.id === "reboot" ? "" : choice.isNew ? `${text.isNew} · ${isWeapon ? text.weapon : text.passive}` : `v${choice.level - 1} → v${choice.level}`;
       button.append(
-        el("span", "an-key", String(index + 1)),
-        el("span", "an-choice-name", item.name),
-        el("span", `an-choice-tag${choice.isNew ? " is-new" : ""}`, tag),
-        el("span", "an-choice-text", detail),
+        el("span", "hf-key", String(index + 1)),
+        el("span", "hf-choice-name", item.name),
+        el("span", `hf-choice-tag${choice.isNew ? " is-new" : ""}`, tag),
+        el("span", "hf-choice-text", detail),
       );
       button.addEventListener("click", () => pick(index));
       return button;
@@ -312,35 +317,35 @@
       const text = copy();
       panel.replaceChildren();
       if (ui === "ready") {
+        const failed = stageState === "failed";
+        const waiting = stageState === "loading";
         panel.append(
-          el("span", "an-code", "[ ANOMALY / v1.0 ]"),
-          el("strong", "an-title", text.readyTitle),
-          el("p", "an-text", text.readyText),
-          actions([text.start, () => start(), true]),
+          el("strong", "hf-title", text.readyTitle),
+          el("p", "hf-text", failed ? text.noWebgl : text.readyText),
         );
+        if (!failed) panel.append(actions([waiting ? text.loading : text.start, () => start(), true]));
       } else if (ui === "paused") {
         panel.append(
-          el("span", "an-code", `[ ${clock(game.time)} · LV ${String(game.player.level).padStart(2, "0")} ]`),
-          el("strong", "an-title", text.pausedTitle),
-          el("p", "an-text", text.pausedText),
+          el("span", "hf-code", `${clock(game.time)} / LV ${String(game.player.level).padStart(2, "0")}`),
+          el("strong", "hf-title", text.pausedTitle),
+          el("p", "hf-text", text.pausedText),
           actions([text.resume, () => resume(), true], [text.restart, () => start()]),
         );
       } else if (ui === "levelup") {
-        const list = el("div", "an-choices");
+        const list = el("div", "hf-choices");
         game.choices.forEach((choice, index) => list.append(choiceCard(choice, index)));
         panel.append(
-          el("span", "an-code", chestPending ? `[ ${text.chestCode} ]` : `[ ${text.levelCode} ${String(game.player.level).padStart(2, "0")} ]`),
-          el("strong", "an-title an-title--small", text.levelTitle),
+          el("span", "hf-code", chestPending ? text.chestCode : `${text.levelCode} ${String(game.player.level).padStart(2, "0")}`),
+          el("strong", "hf-title hf-title--small", text.levelTitle),
           list,
         );
       } else if (ui === "over" || ui === "won") {
         panel.append(
-          el("span", "an-code", ui === "won" ? "[ EXIT 0 ]" : "[ SIGKILL ]"),
-          el("strong", "an-title", ui === "won" ? text.wonTitle : text.overTitle),
-          el("p", "an-text", ui === "won" ? text.wonText : text.overText),
+          el("strong", "hf-title", ui === "won" ? text.wonTitle : text.overTitle),
+          el("p", "hf-text", ui === "won" ? text.wonText : text.overText),
           statsBlock(),
         );
-        if (isRecord) panel.append(el("span", "an-record", `★ ${text.record}`));
+        if (isRecord) panel.append(el("span", "hf-record", text.record));
         panel.append(actions([text.retry, () => start(), true]));
       }
     }
@@ -356,12 +361,13 @@
 
     function renderBest() {
       const text = copy();
-      $<HTMLElement>("[data-an-best]").textContent = best.time > 0 ? `${text.best}: ${clock(best.time)} · LV ${best.level} · ${best.kills} ✕` : "";
+      $<HTMLElement>("[data-hf-best]").textContent = best.time > 0 ? `${text.best}: ${clock(best.time)}, LV ${best.level}, ${best.kills} ✕` : "";
     }
 
     function applyLanguage() {
       const text = copy();
-      $<HTMLElement>("[data-an-help]").textContent = text.help;
+      $<HTMLElement>("[data-hf-help]").textContent = text.help;
+      hud.boss.firstElementChild!.textContent = text.boss;
       screen.setAttribute("aria-label", text.board);
       expandBtn.setAttribute("aria-label", expanded ? text.collapse : text.expand);
       renderBest();
@@ -415,10 +421,32 @@
     });
     const blocked = () => document.hidden || overlayIsOpen() || (!expanded && !inViewport);
 
+    /** three.js only downloads once the visitor gets close to the game. */
+    async function loadStage() {
+      if (stageState !== "idle") return;
+      stageState = "loading";
+      if (ui === "ready") renderPanel();
+      try {
+        const { Stage, readPalette } = await import("../lib/hotfix/stage");
+        stage = new Stage(canvas, readPalette(html), { coarse });
+        stageState = "ready";
+        paintAttract();
+        document.fonts?.load("900 40px Archivo").then(() => {
+          stage?.refreshFloor();
+          if (ui !== "running") draw();
+        }).catch(() => {});
+      } catch (error) {
+        console.error("HOTFIX could not start WebGL", error);
+        stageState = "failed";
+      }
+      if (ui === "ready") renderPanel();
+    }
+
     function start() {
-      if (document.hidden || overlayIsOpen()) return;
+      if (stageState === "idle") void loadStage();
+      if (!stage || document.hidden || overlayIsOpen()) return;
       cancelAnimationFrame(raf);
-      const { viewW, viewH } = renderer.resize(screen.clientWidth, screen.clientHeight, dpr());
+      const { viewW, viewH } = stage.resize(screen.clientWidth, screen.clientHeight, dpr());
       game = createGame({ seed: Math.floor(Math.random() * 2 ** 31), viewW, viewH, maxEnemies: coarse ? 170 : 260 });
       chestPending = false;
       isRecord = false;
@@ -468,7 +496,7 @@
       choose(game, index);
       if (game.status === "levelup") {
         renderPanel();
-        panel.querySelector<HTMLButtonElement>(".an-choice")?.focus({ preventScroll: true });
+        panel.querySelector<HTMLButtonElement>(".hf-choice")?.focus({ preventScroll: true });
         return;
       }
       chestPending = false;
@@ -499,7 +527,7 @@
       for (const event of events) {
         if (event.type === "warning") {
           flashBanner(copy().warnings[event.key]);
-          announce(copy().warnings[event.key].replace("⚠ ", ""));
+          announce(copy().warnings[event.key]);
         } else if (event.type === "chest") chestPending = true;
         else if (event.type === "hurt" && !reducedQuery.matches) {
           screen.classList.remove("is-hit");
@@ -511,7 +539,7 @@
 
     // ------------------------------------------------------------ loop
 
-    const dpr = () => Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+    const dpr = () => pixelRatio(screen.clientWidth, screen.clientHeight, coarse);
 
     function readMove() {
       let x = 0, y = 0;
@@ -535,7 +563,11 @@
     }
 
     function draw(now = performance.now()) {
-      renderer.draw(game, { now, reduced: reducedQuery.matches, stick });
+      stage?.draw(game, { now, reduced: reducedQuery.matches });
+      stickEl.hidden = !stick;
+      if (!stick) return;
+      stickEl.style.transform = `translate(${stick.ox}px, ${stick.oy}px)`;
+      (stickEl.firstElementChild as HTMLElement).style.transform = `translate(${stick.x * stick.radius}px, ${stick.y * stick.radius}px)`;
     }
 
     function loop(now: number) {
@@ -569,12 +601,12 @@
 
     /** A still from a short bot-free run, so the idle cabinet shows the game's look. */
     function paintAttract() {
-      const { viewW, viewH } = renderer.resize(screen.clientWidth, screen.clientHeight, dpr());
+      if (!stage) return;
+      const { viewW, viewH } = stage.resize(screen.clientWidth, screen.clientHeight, dpr());
       if (ui === "ready") {
         game = createGame({ seed: 20260924, viewW, viewH });
-        for (let i = 0; i < 260; i++) update(game, STEP, { x: 0, y: 0 });
+        for (let i = 0; i < 420; i++) update(game, STEP, { x: 0, y: 0 });
         drainEvents(game);
-        renderer.primeRain(reducedQuery.matches ? 12 : 40);
       } else setView(game, viewW, viewH);
       draw();
     }
@@ -599,7 +631,7 @@
           pause();
         }
       } else if (ui === "levelup") {
-        const cards = Array.from(panel.querySelectorAll<HTMLButtonElement>(".an-choice"));
+        const cards = Array.from(panel.querySelectorAll<HTMLButtonElement>(".hf-choice"));
         const index = ["Digit1", "Digit2", "Digit3", "Numpad1", "Numpad2", "Numpad3"].indexOf(event.code) % 3;
         if (index >= 0) {
           event.preventDefault();
@@ -657,7 +689,7 @@
 
     let previousOverflow = "";
     let reparenting = false;
-    const placeholder = document.createComment("anomaly");
+    const placeholder = document.createComment("hotfix");
     function setExpanded(next: boolean) {
       if (expanded === next) return;
       expanded = next;
@@ -708,279 +740,117 @@
       if (node) overlayWatch.observe(node, { attributes: true, attributeFilter: ["class", "style", "hidden", "aria-hidden"] });
     });
 
-    new MutationObserver((records) => {
-      if (records.some((r) => r.attributeName === "lang")) applyLanguage();
-      if (records.some((r) => r.attributeName === "data-theme")) {
-        renderer.setPalette(readPalette(html));
-        if (ui !== "running") draw();
-      }
-    }).observe(html, { attributes: true, attributeFilter: ["lang", "data-theme"] });
+    new MutationObserver(applyLanguage).observe(html, { attributes: true, attributeFilter: ["lang"] });
 
-    // Glyph sprites bake the font in; repaint once VT323 is available.
-    document.fonts?.load("20px VT323").then(() => {
-      renderer.refreshGlyphs();
-      if (ui !== "running") draw();
-    }).catch(() => {});
+    new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void loadStage();
+    }, { rootMargin: "700px 0px" }).observe(screen);
 
     applyLanguage();
   }
 
-  document.querySelectorAll<HTMLElement>("[data-anomaly]").forEach(mount);
+  document.querySelectorAll<HTMLElement>("[data-hotfix]").forEach(mount);
 </script>
 
 <style is:global>
-  /* Global on purpose: panels are built at runtime, so scoped attributes would not reach them. Every class is namespaced (an-*). */
-  .anomaly {
-    width: 100%;
-    padding: 1.1rem;
-    background: var(--color-bg-elev);
-  }
-  .an-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding-bottom: 0.8rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-  .an-program { font-size: 0.8rem; color: var(--color-ink); }
-  .an-program > span { margin-right: 0.45rem; color: var(--accent); }
-  .an-status { margin-left: auto; font-size: 0.625rem; letter-spacing: 0.12em; color: var(--accent); }
-  .an-expand {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-    background: transparent;
-    color: var(--accent);
-    font-size: 1.1rem;
-    cursor: pointer;
-  }
-  .an-expand:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-
-  .an-screen {
+  /* Global on purpose: panels are built at runtime, so scoped attributes would not reach them. Every class is namespaced (hf-*). */
+  .hotfix { width: 100%; color: var(--color-paper); }
+  .hf-screen {
     position: relative;
     width: 100%;
-    aspect-ratio: 16 / 9;
-    max-height: 78svh;
-    margin-top: 1rem;
+    height: min(82svh, 56rem);
     overflow: hidden;
-    background: var(--color-bg);
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-    outline-offset: 4px;
+    background: var(--color-lime);
+    outline-offset: -6px;
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
-  /* Only capture touch gestures mid-run, so the page still scrolls past an idle cabinet. */
-  .anomaly[data-state="running"] .an-screen { touch-action: none; cursor: crosshair; }
-  .an-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-  .an-crt {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.2) 3px, transparent 4px);
-    box-shadow:
-      inset 0 0 70px rgb(0 0 0 / 0.55),
-      inset 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-  .an-screen.is-hit { animation: an-hit 0.28s steps(3) 1; }
-  @keyframes an-hit {
-    0% { transform: translate(0); filter: none; }
-    33% { transform: translate(-2px, 1px); filter: drop-shadow(-2px 0 var(--color-magenta)) drop-shadow(2px 0 var(--color-cyan)); }
-    66% { transform: translate(2px, -1px); }
-    100% { transform: translate(0); filter: none; }
-  }
+  /* Only capture touch gestures mid-run, so the page still scrolls past an idle game. */
+  .hotfix[data-state="running"] .hf-screen { touch-action: none; cursor: crosshair; }
+  .hf-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .hf-hurt { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0.9rem var(--color-signal); opacity: 0; }
+  .hf-screen.is-hit .hf-hurt { animation: hf-hurt 0.35s ease-out 1; }
+  @keyframes hf-hurt { from { opacity: 1; } to { opacity: 0; } }
+  .hf-stick { position: absolute; width: 7rem; height: 7rem; margin: -3.5rem 0 0 -3.5rem; border: 2px solid var(--color-ink); border-radius: 50%; pointer-events: none; }
+  .hf-stick[hidden] { display: none; }
+  .hf-stick span { position: absolute; inset: 32%; border-radius: 50%; background: var(--color-ink); }
 
-  .an-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-mono); }
-  .anomaly[data-state="ready"] .an-hud { display: none; }
-  .an-xp { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .an-xp span, .an-bar span {
-    position: absolute;
-    inset: 0;
-    display: block;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left;
+  .hf-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-mono); color: var(--color-ink); }
+  .hotfix[data-state="ready"] .hf-hud { display: none; }
+  .hf-xp { position: absolute; inset: 0 0 auto; height: 0.5rem; background: var(--color-ink); }
+  .hf-xp span, .hf-bar span { position: absolute; inset: 0; display: block; background: var(--color-cobalt); transform: scaleX(0); transform-origin: left; }
+  .hf-hud-row { position: absolute; top: 1.25rem; left: 1.25rem; right: 1.25rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 1rem; }
+  .hf-hp, .hf-meta, .hf-clock { background: var(--color-ink); color: var(--color-paper); }
+  .hf-hp { justify-self: start; display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; font-size: 0.75rem; }
+  .hf-bar { position: relative; width: clamp(4.5rem, 14vw, 10rem); height: 0.6rem; background: color-mix(in srgb, var(--color-paper) 25%, transparent); }
+  .hf-hp .hf-bar span { background: var(--color-lime); }
+  .hotfix.is-low .hf-hp .hf-bar span { background: var(--color-signal); }
+  .hf-clock { padding: 0.35rem 0.8rem 0.45rem; font-family: var(--font-display); font-stretch: 125%; font-weight: 800; font-size: clamp(1.5rem, 3vw, 2.4rem); line-height: 1; font-variant-numeric: tabular-nums; }
+  .hf-meta { justify-self: end; display: flex; gap: 0.9rem; padding: 0.55rem 0.7rem; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  .hf-boss { position: absolute; top: 5rem; left: 50%; width: min(26rem, 72%); display: grid; gap: 0.35rem; transform: translateX(-50%); padding: 0.5rem 0.7rem 0.7rem; background: var(--color-ink); color: var(--color-signal); font-size: 0.75rem; }
+  .hf-boss[hidden] { display: none; }
+  .hf-boss .hf-bar { width: 100%; }
+  .hf-boss .hf-bar span { background: var(--color-signal); }
+  .hf-banner { position: absolute; top: 26%; left: 0; padding: 0.4rem 1.25rem 0.55rem; background: var(--color-ink); color: var(--color-lime); font-family: var(--font-display); font-stretch: 125%; font-weight: 900; font-size: clamp(1.4rem, 4.4vw, 3.6rem); line-height: 1; opacity: 0; }
+  .hf-banner.is-on { animation: hf-banner 2.8s cubic-bezier(0.16, 1, 0.3, 1) 1 both; }
+  @keyframes hf-banner {
+    0% { opacity: 1; clip-path: inset(0 100% 0 0); }
+    14%, 86% { opacity: 1; clip-path: inset(0); }
+    100% { opacity: 1; clip-path: inset(0 0 0 100%); }
   }
-  .an-xp span { box-shadow: 0 0 8px var(--accent); }
-  .an-hud-row {
-    position: absolute;
-    top: 0.7rem;
-    left: 0.75rem;
-    right: 0.75rem;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 1rem;
-  }
-  .an-hp { display: flex; align-items: center; gap: 0.5rem; font-size: 0.625rem; color: var(--color-muted); }
-  .an-bar {
-    position: relative;
-    flex: 0 1 8rem;
-    height: 6px;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  }
-  .anomaly.is-low .an-hp .an-bar span { background: var(--color-sentinel-eye); }
-  .an-clock {
-    font-family: var(--font-crt);
-    font-size: clamp(1.6rem, 3vw, 2.2rem);
-    line-height: 1;
-    color: var(--color-ink);
-    text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-  .an-meta { justify-self: end; display: flex; gap: 0.9rem; font-size: 0.6875rem; color: var(--color-ink); }
-  .an-boss {
-    position: absolute;
-    top: 3.2rem;
-    left: 50%;
-    width: min(22rem, 70%);
-    display: grid;
-    gap: 0.3rem;
-    transform: translateX(-50%);
-    text-align: center;
-    font-size: 0.625rem;
-    letter-spacing: 0.3em;
-    color: var(--color-sentinel-eye);
-  }
-  .an-boss[hidden] { display: none; }
-  .an-boss .an-bar { flex: none; border-color: color-mix(in srgb, var(--color-sentinel-eye) 60%, transparent); }
-  .an-boss .an-bar span { background: var(--color-sentinel-eye); }
-  .an-banner {
-    position: absolute;
-    top: 30%;
-    left: 0;
-    right: 0;
-    padding-inline: 1rem;
-    text-align: center;
-    font-family: var(--font-crt);
-    font-size: clamp(1.4rem, 3.4vw, 2.4rem);
-    color: var(--color-amber);
-    text-shadow: 0 0 10px color-mix(in srgb, var(--color-amber) 70%, transparent);
-    opacity: 0;
-  }
-  .an-banner.is-on { animation: an-banner 2.8s linear 1 both; }
-  @keyframes an-banner {
-    0%, 8%, 16%, 24% { opacity: 1; }
-    4%, 12%, 20% { opacity: 0.25; }
-    80% { opacity: 1; }
-    100% { opacity: 0; }
-  }
-  .an-loadout {
-    position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0.6rem;
-    font-size: 0.625rem;
-    letter-spacing: 0.04em;
-    white-space: pre-wrap;
-    color: color-mix(in srgb, var(--color-ink) 65%, transparent);
-  }
+  .hf-loadout { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 1rem; font-size: 0.75rem; font-weight: 500; white-space: pre-wrap; }
 
-  .an-overlay {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    overflow-y: auto;
-    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--color-bg) 82%, transparent) 25%, color-mix(in srgb, var(--color-bg) 45%, transparent) 100%);
-  }
-  .an-overlay[hidden] { display: none; }
-  .an-panel { display: grid; justify-items: center; gap: 0.8rem; width: min(34rem, 100%); text-align: center; }
-  .an-code { font-size: 0.625rem; letter-spacing: 0.2em; color: var(--accent); }
-  .an-title {
-    margin: 0;
-    font-family: var(--font-crt);
-    font-size: clamp(2rem, 5vw, 3.2rem);
-    font-weight: 400;
-    line-height: 1;
-    color: var(--color-ink);
-    text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  .an-title--small { font-size: clamp(1.6rem, 3.6vw, 2.3rem); }
-  .an-text { max-width: 44ch; margin: 0; font-size: 0.75rem; line-height: 1.8; color: var(--color-muted); }
-  .an-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.3rem; }
-  .an-button {
-    min-height: 2.75rem;
-    padding: 0.6rem 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    background: color-mix(in srgb, var(--accent) 6%, transparent);
-    color: var(--color-ink);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .an-button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-  .an-button--primary { min-width: 11rem; border-color: var(--accent); background: var(--accent); color: var(--color-bg); font-weight: 700; }
-  .an-button--primary:hover { filter: brightness(1.12); }
-  .an-stats { display: flex; justify-content: center; gap: 1.75rem; }
-  .an-stats div { display: grid; gap: 0.2rem; }
-  .an-stats span { font-size: 0.5625rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); }
-  .an-stats strong { font-family: var(--font-crt); font-size: 2rem; font-weight: 400; line-height: 1; color: var(--accent); }
-  .an-record { font-size: 0.6875rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-amber); }
-  .an-choices { display: grid; gap: 0.5rem; width: 100%; }
-  .an-choice {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: baseline;
-    gap: 0.2rem 0.85rem;
-    padding: 0.75rem 0.9rem;
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-    border-left: 2px solid var(--accent);
-    background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-    color: var(--color-ink);
-    text-align: left;
-    cursor: pointer;
-  }
-  .an-choice:hover, .an-choice:focus-visible {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--color-bg));
-  }
-  .an-key { grid-row: span 2; font-family: var(--font-crt); font-size: 1.5rem; line-height: 1; color: var(--color-amber); }
-  .an-choice-name { font-size: 0.8125rem; color: var(--accent); }
-  .an-choice-name::before { content: "$ install "; color: var(--color-muted); }
-  .an-choice-tag { justify-self: end; font-size: 0.5625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); }
-  .an-choice-tag.is-new { color: var(--color-amber); }
-  .an-choice-text { grid-column: 2 / -1; font-size: 0.6875rem; line-height: 1.6; color: var(--color-muted); }
+  .hf-overlay { position: absolute; inset: 0; display: grid; align-items: end; overflow-y: auto; }
+  .hotfix[data-state="levelup"] .hf-overlay, .hotfix[data-state="paused"] .hf-overlay { background: color-mix(in srgb, var(--color-ink) 35%, transparent); }
+  .hf-overlay[hidden] { display: none; }
+  .hf-panel { display: grid; justify-items: start; gap: 1rem; width: min(46rem, 100%); padding: clamp(1.25rem, 3vw, 2.25rem); background: var(--color-ink); color: var(--color-paper); }
+  .hf-code { font-family: var(--font-mono); font-size: 0.75rem; color: var(--color-lime); }
+  .hf-title { margin: 0; font-family: var(--font-display); font-stretch: 125%; font-size: clamp(1.75rem, 4.2vw, 3.25rem); font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-wrap: balance; }
+  .hf-title--small { font-size: clamp(1.4rem, 2.6vw, 2rem); }
+  .hf-text { max-width: 54ch; margin: 0; font-size: 1rem; line-height: 1.55; }
+  .hf-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .hf-button { min-height: 3rem; padding: 0.7rem 1.3rem; background: transparent; color: var(--color-paper); box-shadow: inset 0 0 0 2px var(--color-paper); font-family: var(--font-display); font-stretch: 112%; font-weight: 700; font-size: 1rem; cursor: pointer; }
+  .hf-button:hover { background: var(--color-paper); color: var(--color-ink); }
+  .hf-button--primary { background: var(--color-lime); color: var(--color-ink); box-shadow: none; }
+  .hf-button[disabled] { opacity: 0.6; cursor: progress; }
+  .hf-stats { display: flex; gap: 2rem; }
+  .hf-stats div { display: grid; }
+  .hf-stats span { font-family: var(--font-mono); font-size: 0.75rem; }
+  .hf-stats strong { font-family: var(--font-display); font-stretch: 125%; font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--color-lime); font-variant-numeric: tabular-nums; }
+  .hf-record { padding: 0.2rem 0.5rem; background: var(--color-signal); color: var(--color-ink); font-family: var(--font-mono); font-size: 0.8125rem; }
+  .hf-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; width: 100%; }
+  .hf-choice { display: grid; grid-template-rows: auto auto auto 1fr; justify-items: start; align-content: start; gap: 0.35rem; min-height: 9.5rem; padding: 0.9rem; background: var(--color-paper); color: var(--color-ink); text-align: left; cursor: pointer; }
+  .hf-choice:hover, .hf-choice:focus-visible { background: var(--color-lime); }
+  .hf-key { order: -2; padding: 0.1rem 0.45rem; background: var(--color-ink); color: var(--color-paper); font-family: var(--font-mono); font-size: 0.75rem; }
+  .hf-choice-name { font-family: var(--font-display); font-stretch: 112%; font-weight: 800; font-size: 1.25rem; line-height: 1.1; }
+  .hf-choice-tag { order: -1; font-family: var(--font-mono); font-size: 0.75rem; }
+  .hf-choice-tag.is-new { color: var(--color-cobalt); }
+  .hf-choice-text { font-size: 0.875rem; line-height: 1.4; }
 
-  .an-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.4rem 1rem;
-    margin-top: 0.9rem;
-    font-size: 0.625rem;
-    line-height: 1.8;
-    color: var(--color-muted);
-  }
-  .an-footer p { margin: 0; }
-  .an-best { color: var(--color-amber); }
+  .hf-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.75rem clamp(1rem, 4vw, 3.5rem); font-size: 0.875rem; }
+  .hf-footer p { margin: 0; }
+  .hf-status { padding: 0.15rem 0.5rem; background: var(--color-lime); color: var(--color-ink); font-family: var(--font-mono); font-size: 0.75rem; }
+  .hf-best { margin-left: auto !important; font-variant-numeric: tabular-nums; }
+  .hf-expand { min-width: 2.75rem; min-height: 2.75rem; background: var(--color-paper); color: var(--color-ink); font-size: 1.2rem; cursor: pointer; }
+  .hf-expand:hover { background: var(--color-lime); }
 
-  .anomaly.is-expanded {
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    display: flex;
-    flex-direction: column;
-    padding: 0.75rem;
-  }
-  .anomaly.is-expanded .an-screen { flex: 1; aspect-ratio: auto; max-height: none; }
-  .anomaly.is-expanded .an-footer,
-  .anomaly.is-expanded::before,
-  .anomaly.is-expanded::after { display: none; }
+  .hotfix.is-expanded { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: var(--color-ink); }
+  .hotfix.is-expanded .hf-screen { flex: 1; height: auto; }
 
-  @media (max-width: 640px) {
-    .anomaly { padding: 0.8rem; }
-    .an-screen { aspect-ratio: 4 / 5; }
-    .an-hud-row { gap: 0.5rem; }
-    .an-bar { flex-basis: 4.5rem; }
-    .an-meta { gap: 0.5rem; font-size: 0.625rem; }
-    .an-choice { padding: 0.6rem 0.7rem; }
-    .an-choice-name::before { content: "$ "; }
+  @media (max-width: 720px) {
+    .hf-screen { height: min(78svh, 44rem); }
+    .hf-hud-row { left: 0.75rem; right: 0.75rem; gap: 0.4rem; }
+    .hf-hp > span:first-child { display: none; }
+    .hf-meta { gap: 0.5rem; }
+    .hf-choices { grid-template-columns: minmax(0, 1fr); }
+    .hf-choice { min-height: 0; padding: 0.7rem 0.9rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .an-banner.is-on { animation: none; opacity: 1; }
-    .an-screen.is-hit { animation: none; }
+    .hf-banner.is-on { animation: none; opacity: 1; }
+    .hf-screen.is-hit .hf-hurt { animation: none; }
   }
-  @media print { .anomaly { display: none; } }
+  @media print { .hotfix { display: none; } }
 </style>

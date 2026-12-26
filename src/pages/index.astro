@@ -1,25 +1,23 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import BootSequence from "../components/BootSequence.astro";
 import CommandBar from "../components/CommandBar.astro";
-import SectionHeader from "../components/SectionHeader.astro";
-import MatrixScene from "../components/MatrixScene.astro";
-import AccessModal from "../components/AccessModal.astro";
-import SignalCore from "../components/SignalCore.astro";
-import ReactiveName from "../components/ReactiveName.astro";
-import AnomalyGame from "../components/AnomalyGame.astro";
-import ScrollAtmosphere from "../components/ScrollAtmosphere.astro";
-import MatrixSentinel from "../components/MatrixSentinel.astro";
+import ContactForm from "../components/ContactForm.astro";
+import HotfixGame from "../components/HotfixGame.astro";
+import LiquidLayer from "../components/LiquidLayer.astro";
+import StackStage from "../components/StackStage.astro";
 import { i18n, type Lang } from "../i18n";
-import { contact, experience, projects, skills } from "../data/cv";
+import { certification, contact, experience, projects, skills } from "../data/cv";
 
 const lang: Lang = "es";
 const t = i18n[lang];
 
 const SITE_URL = "https://odingarra.dev";
+const NAV = ["about", "projects", "experience", "skills", "arcade", "contact"];
 
+const PLATES = ["acid", "ocean", "milk", "coral"]; // liquid of each featured project
 const featured = projects.filter((p) => p.featured);
 const otherProjects = projects.filter((p) => !p.featured);
+const linkText = (url: string) => new URL(url).host + (url.startsWith(contact.github) ? new URL(url).pathname : "");
 
 const projectList = {
   "@context": "https://schema.org",
@@ -46,1031 +44,240 @@ const projectList = {
 ---
 
 <BaseLayout>
-  <script
-    slot="head-extras"
-    type="application/ld+json"
-    set:html={JSON.stringify(projectList)}
-  />
+  <script slot="head-extras" type="application/ld+json" set:html={JSON.stringify(projectList)} />
 
-  <BootSequence />
+  <LiquidLayer />
   <CommandBar />
-  <MatrixScene />
-  <AccessModal />
 
-  <!-- Top status bar -->
-  <header
-    class="site-header sticky top-0 z-40 backdrop-blur-md bg-[color-mix(in_srgb,var(--color-bg)_85%,transparent)] border-b border-[color-mix(in_srgb,var(--color-phosphor)_18%,transparent)]"
-  >
-    <div
-      class="max-w-6xl mx-auto px-5 md:px-8 py-2.5 flex items-center justify-between text-[0.6875rem] md:text-xs tracking-widest uppercase"
-    >
-      <div class="flex items-center gap-3 md:gap-5">
-        <span class="text-[var(--color-amber)] glow-soft">●</span>
-        <a href="#hero" class="text-[var(--color-muted)] no-underline" aria-label="Volver al inicio">neftali<span class="hidden sm:inline">@portfolio</span>:~$</a>
-      </div>
-      <nav class="hidden lg:flex items-center gap-5 text-[var(--color-muted)]" aria-label="Navegación principal">
-        <a href="#about" class="no-underline hover:text-[var(--color-phosphor)]"
-          >whoami</a
-        >
-        <a
-          href="#projects"
-          class="no-underline hover:text-[var(--color-phosphor)]">projects</a
-        >
-        <a
-          href="#experience"
-          class="no-underline hover:text-[var(--color-phosphor)]">exp.log</a
-        >
-        <a
-          href="#skills"
-          class="no-underline hover:text-[var(--color-phosphor)]">skills</a
-        >
-        <a
-          href="#arcade"
-          class="no-underline hover:text-[var(--color-phosphor)]">arcade</a
-        >
-        <a
-          href="#contact"
-          class="no-underline hover:text-[var(--color-phosphor)]">mail</a
-        >
-      </nav>
-      <div class="flex items-center gap-2">
-        <button
-          id="mobile-nav-toggle"
-          type="button"
-          aria-label="Abrir menú de navegación"
-          aria-expanded="false"
-          aria-controls="mobile-nav"
-          class="lg:hidden text-[var(--color-phosphor)] glow-soft pill !bg-transparent !cursor-pointer hover:!bg-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-        >☰ menu</button>
-        <button
-          id="lang-toggle"
-          type="button"
-          aria-label="Cambiar idioma"
-          class="text-[var(--color-amber)] glow-soft pill !bg-transparent !cursor-pointer hover:!bg-[color-mix(in_srgb,var(--color-amber)_15%,transparent)]"
-          data-i18n="lang.toggle">{t["lang.toggle"]}</button
-        >
-        <button
-          type="button"
-          onclick="(window).__cmd?.open()"
-          aria-label="Abrir barra de comandos"
-          class="hidden lg:inline-block text-[var(--color-phosphor)] glow-soft pill !bg-transparent !cursor-pointer hover:!bg-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-          >/ cmd</button
-        >
-      </div>
-    </div>
-
-    <!-- Mobile nav drawer -->
-    <nav
-      id="mobile-nav"
-      aria-label="Navegación móvil"
-      class="lg:hidden hidden border-t border-[color-mix(in_srgb,var(--color-phosphor)_18%,transparent)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)]"
-    >
-      <ul class="max-w-6xl mx-auto px-5 py-3 flex flex-col text-sm">
-        <li><a href="#about" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>whoami</a></li>
-        <li><a href="#projects" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>projects</a></li>
-        <li><a href="#experience" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>exp.log</a></li>
-        <li><a href="#skills" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>skills</a></li>
-        <li><a href="#arcade" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>arcade</a></li>
-        <li><a href="#contact" class="block py-3 no-underline hover:text-[var(--color-phosphor)]" data-mobile-link>mail</a></li>
-      </ul>
+  <header class="site-header">
+    <a href="#hero" class="mark" aria-label="Neftali Odín, volver al inicio">
+      <svg viewBox="0 0 52 28" width="52" height="28" aria-hidden="true">
+        <path d="M0 28V0h8l10 15V0h6v28h-8L6 13v15z" /><circle cx="39" cy="14" r="13" />
+      </svg>
+    </a>
+    <nav id="site-nav" class="site-nav" aria-label="Navegación principal">
+      {NAV.map((id) => <a href={`#${id}`} data-i18n={`nav.${id}`}>{t[`nav.${id}`]}</a>)}
     </nav>
+    <div class="site-tools">
+      <button type="button" class="tool tool--wide" data-open-commands><span data-i18n="nav.cmd">{t["nav.cmd"]}</span> <kbd>/</kbd></button>
+      <button id="lang-toggle" type="button" class="tool" aria-label={t["lang.label"]} data-i18n-attr="aria-label:lang.label" data-i18n="lang.toggle">{t["lang.toggle"]}</button>
+      <button id="nav-toggle" type="button" class="tool tool--menu" aria-expanded="false" aria-controls="site-nav" data-i18n="nav.menu">{t["nav.menu"]}</button>
+    </div>
   </header>
 
-  <main id="main" class="relative">
-    <ScrollAtmosphere />
-    <MatrixSentinel />
-    <!-- ============ HERO ============ -->
-    <section
-      id="hero"
-      class="hero-section relative overflow-hidden"
-    >
-      <div class="hero-coordinates absolute inset-0 pointer-events-none" aria-hidden="true">
-        <!-- decorative ASCII corners -->
-        <div
-          class="hidden sm:block absolute top-6 left-6 text-[0.6875rem] font-mono text-[color-mix(in_srgb,var(--color-phosphor)_55%,transparent)] leading-[1.3] px-3 py-1.5 border border-[color-mix(in_srgb,var(--color-phosphor)_40%,transparent)]">
-          <div>session #0001</div>
-          <div>tty: pts/0</div>
-          <div>uptime: 0d 0h</div>
-        </div>
-        <div
-          class="hidden md:block absolute top-6 right-6 text-[0.6875rem] font-mono text-[color-mix(in_srgb,var(--color-amber)_65%,transparent)] leading-[1.3] px-3 py-1.5 border border-[color-mix(in_srgb,var(--color-amber)_45%,transparent)] text-right">
-          <div>loc: morelia</div>
-          <div>mx-mor · gmt-6</div>
-          <div>full stack developer</div>
-        </div>
+  <main id="main">
+    <StackStage />
+
+    <section id="about" class="section about" data-liquid="marine">
+      <h2 data-dry data-i18n="about.heading">{t["about.heading"]}</h2>
+      <div class="about-text">
+        <p class="lead" data-dry data-i18n="about.p1" set:html={t["about.p1"]} />
+        <p data-dry data-i18n="about.p2">{t["about.p2"]}</p>
+        <p data-dry data-i18n="about.p3">{t["about.p3"]}</p>
       </div>
-
-      <div
-        class="hero-layout max-w-6xl mx-auto px-5 md:px-8 relative"
-      >
-        <div class="hero-copy">
-        <div
-          class="relative z-1 text-[var(--color-amber)] glow-soft text-xs md:text-sm mb-4 tracking-widest"
-          data-i18n="hero.tag"
-        >
-          {t["hero.tag"]}
-        </div>
-
-        <div class="hero-name">
-          <ReactiveName />
-        </div>
-
-        <div class="hero-description">
-          <p
-            class="font-mono"
-            data-i18n="hero.subtitle"
-            set:html={t["hero.subtitle"]}
-          />
-          <p class="hero-statement" data-i18n="hero.statement">{t["hero.statement"]}</p>
-        </div>
-
-        <div class="hero-stack flex flex-wrap gap-2 text-xs">
-          <span class="pill">Python · FastAPI</span>
-          <span class="pill">Odoo · CFDI 4.0</span>
-          <span class="pill">TypeScript · NestJS</span>
-          <span class="pill">React · Next.js</span>
-          <span class="pill">Vue · Nuxt</span>
-          <span class="pill">Claude API</span>
-          <span class="pill">PostgreSQL · MongoDB</span>
-          <span class="pill">Docker · Kubernetes · Azure</span>
-        </div>
-
-        <div class="hero-actions flex flex-wrap items-center gap-3">
-          <a href="#projects" class="no-underline">
-            <span
-              class="pill !text-[var(--color-bg)] !bg-[var(--color-phosphor)] !border-[var(--color-phosphor)] !text-sm !px-4 !py-2"
-              data-i18n="hero.btnProjects">{t["hero.btnProjects"]}</span
-            >
-          </a>
-          <a href="/CV_Neftali_Odin_Garcia.pdf" download class="no-underline">
-            <span class="pill !text-sm !px-4 !py-2" data-i18n="hero.btnCv"
-              >{t["hero.btnCv"]}</span
-            >
-          </a>
-          <button
-            type="button"
-            onclick="(window).__cmd?.hire()"
-            aria-label="Contratar — abrir contacto"
-            class="no-underline cursor-pointer"
-          >
-            <span
-              class="pill !text-[var(--color-amber)] !border-[var(--color-amber)] !text-sm !px-4 !py-2"
-              data-i18n="hero.btnHire">{t["hero.btnHire"]}</span
-            >
-          </button>
-        </div>
-
-        </div>
-        <div class="hero-visual"><SignalCore /></div>
-        <div class="hero-baseline">
-          <a href="#about" class="hero-scroll no-underline"><span aria-hidden="true">↓</span><span data-i18n="hero.explore">{t["hero.explore"]}</span></a>
-          <span class="hero-location">Morelia, México <span aria-hidden="true">/</span> 19.70° N · 101.19° O</span>
-        </div>
-      </div>
+      <dl class="badge" data-dry>
+        <div><dt data-i18n="about.role">{t["about.role"]}</dt><dd data-i18n="about.roleValue">{t["about.roleValue"]}</dd></div>
+        <div><dt data-i18n="about.place">{t["about.place"]}</dt><dd>Morelia, MX</dd></div>
+        <div><dt data-i18n="about.study">{t["about.study"]}</dt><dd data-i18n="about.studyValue">{t["about.studyValue"]}</dd></div>
+        <div><dt data-i18n="about.languagesLabel">{t["about.languagesLabel"]}</dt><dd data-i18n="about.languages">{t["about.languages"]}</dd></div>
+        <div><dt data-i18n="about.certification">{t["about.certification"]}</dt><dd lang="en">{certification}</dd></div>
+        <div class="badge-state"><dt data-i18n="about.state">{t["about.state"]}</dt><dd data-i18n="hero.status">{t["hero.status"]}</dd></div>
+      </dl>
     </section>
 
-    <!-- ============ ABOUT ============ -->
-    <section id="about" class="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32">
-      <SectionHeader
-        cmd="whoami"
-        label={t["about.label"]}
-        labelKey="about.label"
-        heading={t["about.heading"]}
-        headingKey="about.heading"
-      />
-
-      <div class="grid md:grid-cols-12 gap-8 md:gap-12">
-        <div
-          class="md:col-span-7 text-[var(--color-ink)]/90 leading-relaxed text-sm md:text-base space-y-5"
-        >
-          <p data-i18n="about.p1" set:html={t["about.p1"]} />
-          <p data-i18n="about.p2" set:html={t["about.p2"]} />
-          <p class="text-[var(--color-muted)] italic" data-i18n="about.p3">
-            {t["about.p3"]}
-          </p>
-          <div class="frame p-4 text-sm">
-            <p class="text-[var(--color-muted)] text-xs mb-2" data-i18n="about.certification">{t["about.certification"]}</p>
-            <p lang="en">Certificate of completion: Introduction to subagents</p>
-          </div>
-        </div>
-
-        <aside class="md:col-span-5">
-          <div
-            class="identity-panel frame p-5 md:p-6 font-mono text-sm"
-            data-label="stats.json"
-          >
-            <div class="space-y-2.5">
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">role</span>
-                <span class="text-[var(--color-phosphor)]">"fullstack_dev"</span
-                >
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">loc</span>
-                <span class="text-[var(--color-ink)]">"morelia, mx"</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">edu</span>
-                <span class="text-[var(--color-ink)]">"ITM · 2022-2027"</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">langs</span>
-                <span class="text-[var(--color-ink)]"
-                   data-i18n="about.languages">{t["about.languages"]}</span
-                >
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">active_roles</span>
-                <span class="text-[var(--color-amber)]">{experience.filter((e) => e.state === "ACTIVE").length}</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">in_production</span>
-                <span class="text-[var(--color-phosphor)]">true</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-[var(--color-muted)]">status</span>
-                <span class="text-[var(--color-phosphor)] glow">AVAILABLE</span>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ============ PROJECTS ============ -->
-    <section
-      id="projects"
-      class="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32 border-t border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-    >
-      <SectionHeader
-        cmd="ls -la ./projects"
-        label={t["projects.label"]}
-        labelKey="projects.label"
-        heading={t["projects.heading"]}
-        headingKey="projects.heading"
-      />
-
-      <div class="grid md:grid-cols-2 gap-6 md:gap-8">
-        {
-          featured.map((p, i) => (
-            <article
-              class={`project-card frame p-6 md:p-7 relative ${i === 0 ? "project-featured md:col-span-2" : ""} ${i === featured.length - 1 && i % 2 === 1 ? "md:col-span-2" : ""}`}
-              data-label={`./${p.slug}.md`}
-            >
-              <div class="project-copy">
-              <div class="flex items-start justify-between gap-4 mb-3 flex-wrap">
-                <div class="min-w-0 flex-[1_1_14rem]">
-                  <div class="text-[var(--color-muted)] text-xs uppercase tracking-widest" data-i18n={`proj-${p.slug}-org`}>
-                    {t[`proj-${p.slug}-org`]}
-                  </div>
-                  <h3
-                    class={`display ${i === 0 ? "text-5xl md:text-7xl" : "text-4xl md:text-5xl"} text-[var(--color-phosphor)] glow-soft glitch-target mt-1`}
-                    data-i18n={`proj-${p.slug}-name`}
-                  >
-                    {t[`proj-${p.slug}-name`]}
-                  </h3>
-                </div>
-                <span
-                  class={`pill ${p.status === "PROD" ? "!text-[var(--color-amber)] !border-[var(--color-amber)]" : ""}`}
-                >
-                  ● {p.status}
-                </span>
-              </div>
-
-              <div class="text-xs text-[var(--color-muted)] mb-4">
-                <span data-i18n={`proj-${p.slug}-role`}>
-                  {t[`proj-${p.slug}-role`]}
-                </span>{" "}
-                ·{" "}
-                <span
-                  class="text-[var(--color-ink)]/70"
-                  data-i18n={`proj-${p.slug}-period`}
-                >
-                  {t[`proj-${p.slug}-period`]}
-                </span>
-              </div>
-
-              <p
-                class="text-sm md:text-[0.9375rem] text-[var(--color-ink)]/85 leading-relaxed mb-5"
-                data-i18n={`proj-${p.slug}-summary`}
-              >
-                {t[`proj-${p.slug}-summary`]}
+    <section id="projects" class="section projects" data-liquid="night">
+      <h2 data-dry data-i18n="projects.heading">{t["projects.heading"]}</h2>
+      <div class="plates">
+        {featured.map((p, i) => (
+          <article class={`plate plate--${i + 1}`} data-liquid={PLATES[i]}>
+            <div class="plate-copy" data-dry>
+              <p class="plate-meta">
+                <span data-i18n={`proj-${p.slug}-org`}>{t[`proj-${p.slug}-org`]}</span>
+                <span data-i18n={`proj-${p.slug}-period`}>{t[`proj-${p.slug}-period`]}</span>
+                <span class="chip">{p.status}</span>
               </p>
-
-              <div class="flex flex-wrap gap-1.5 mb-5">
-                {p.stack.map((s) => (
-                  <span class="pill">{s}</span>
-                ))}
-              </div>
-
-              {p.url && (
-                <a
-                  href={p.url}
-                  target="_blank"
-                  rel="noopener"
-                  data-access-link
-                  data-access-host={new URL(p.url).host}
-                  class="project-link inline-flex items-center gap-2 text-sm"
-                >
-                  <span class="sigil">↗</span> {new URL(p.url).host}{p.url.startsWith(contact.github) && new URL(p.url).pathname}
-                </a>
-              )}
-              </div>
+              <h3 data-i18n={`proj-${p.slug}-name`}>{t[`proj-${p.slug}-name`]}</h3>
+              <p class="plate-role" data-i18n={`proj-${p.slug}-role`}>{t[`proj-${p.slug}-role`]}</p>
+              <p class="plate-summary" data-i18n={`proj-${p.slug}-summary`}>{t[`proj-${p.slug}-summary`]}</p>
+              <p class="plate-stack">{p.stack.join(", ")}</p>
+              {p.url && <a class="button button--ink" href={p.url} target="_blank" rel="noopener">{linkText(p.url)}</a>}
+            </div>
+            <div class="plate-window">
+              <div data-well></div>
               {i === 0 && (
-                <div class="project-system" aria-label={t["projects.architecture"]} data-i18n-attr="aria-label:projects.architecture">
-                  <span class="project-system-caption" data-i18n="projects.architecture">{t["projects.architecture"]}</span>
-                  <div class="system-node"><span data-i18n="projects.interface">{t["projects.interface"]}</span><strong>Nuxt / Vue</strong></div>
-                  <div class="system-connector" aria-hidden="true">↓ ↑</div>
-                  <div class="system-node"><span>API + realtime</span><strong>Strapi / Socket.io</strong></div>
-                  <div class="system-connector" aria-hidden="true">↓ ↑</div>
-                  <div class="system-node"><span data-i18n="projects.data">{t["projects.data"]}</span><strong>MySQL / AWS S3</strong></div>
-                </div>
+                <dl class="wiring" data-dry aria-label={t["projects.architecture"]} data-i18n-attr="aria-label:projects.architecture">
+                  <div><dt data-i18n="projects.interface">{t["projects.interface"]}</dt><dd>Nuxt / Vue</dd></div>
+                  <div><dt data-i18n="projects.realtime">{t["projects.realtime"]}</dt><dd>Strapi / Socket.IO</dd></div>
+                  <div><dt data-i18n="projects.data">{t["projects.data"]}</dt><dd>MySQL / AWS S3</dd></div>
+                </dl>
               )}
-            </article>
-          ))
-        }
+            </div>
+          </article>
+        ))}
       </div>
 
-      <h3 class="project-more-title" data-i18n="projects.more">{t["projects.more"]}</h3>
-      <ul class="project-more">
-        {
-          otherProjects.map((p) => (
-            <li>
-              <div>
-                <h4 data-i18n={`proj-${p.slug}-name`}>{t[`proj-${p.slug}-name`]}</h4>
-                <span class="text-[var(--color-muted)] text-xs" data-i18n={`proj-${p.slug}-org`}>{t[`proj-${p.slug}-org`]}</span>
-              </div>
-              <div>
-                <p data-i18n={`proj-${p.slug}-summary`}>{t[`proj-${p.slug}-summary`]}</p>
-                <p class="text-[var(--color-muted)] text-xs">{p.stack.join(" · ")}</p>
-                {p.url && (
-                  <a
-                    href={p.url}
-                    target="_blank"
-                    rel="noopener"
-                    data-access-link
-                    data-access-host={new URL(p.url).host}
-                    class="project-link inline-flex items-center gap-2 text-xs"
-                  >
-                    <span class="sigil">↗</span> {new URL(p.url).host}{p.url.startsWith(contact.github) && new URL(p.url).pathname}
-                  </a>
-                )}
-              </div>
-            </li>
-          ))
-        }
+      <h3 class="more-title" data-dry data-i18n="projects.more">{t["projects.more"]}</h3>
+      <ul class="more" data-dry>
+        {otherProjects.map((p) => (
+          <li>
+            <div>
+              <h4 data-i18n={`proj-${p.slug}-name`}>{t[`proj-${p.slug}-name`]}</h4>
+              <p class="more-org" data-i18n={`proj-${p.slug}-org`}>{t[`proj-${p.slug}-org`]}</p>
+            </div>
+            <div>
+              <p data-i18n={`proj-${p.slug}-summary`}>{t[`proj-${p.slug}-summary`]}</p>
+              <p class="more-stack">{p.stack.join(", ")}</p>
+            </div>
+            {p.url && <a href={p.url} target="_blank" rel="noopener">{linkText(p.url)}</a>}
+          </li>
+        ))}
       </ul>
     </section>
 
-    <!-- ============ EXPERIENCE ============ -->
-    <section
-      id="experience"
-      class="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32 border-t border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-    >
-      <SectionHeader
-        cmd="cat experience.log"
-        label={t["experience.label"]}
-        labelKey="experience.label"
-        heading={t["experience.heading"]}
-        headingKey="experience.heading"
-      />
+    <section id="experience" class="section" data-liquid="milk">
+      <h2 data-dry data-i18n="experience.heading">{t["experience.heading"]}</h2>
+      {experience.map((e, i) => (
+        <details class="job" open={i === 0}>
+          <summary data-dry>
+            <span class="job-org">{e.org}</span>
+            <span data-i18n={`exp-${e.id}-title`}>{t[`exp-${e.id}-title`]}</span>
+            <span class="job-date" data-i18n={`exp-${e.id}-date`}>{t[`exp-${e.id}-date`]}</span>
+          </summary>
+          <div class="job-body">
+            <div class="job-side" data-dry>
+              <p data-i18n={`exp-${e.id}-mode`}>{t[`exp-${e.id}-mode`]}</p>
+              {e.intro && <p data-i18n={`exp-${e.id}-intro`}>{t[`exp-${e.id}-intro`]}</p>}
+              <p class="job-tech">{e.tech.join(", ")}</p>
+              {e.url && <a href={e.url} target="_blank" rel="noopener">{e.host}</a>}
+            </div>
+            <div class="job-main" data-dry>
+              {e.highlights && (
+                <ul class="job-highlights">
+                  {e.highlights.map((_, hi) => <li data-i18n={`exp-${e.id}-h${hi}`}>{t[`exp-${e.id}-h${hi}`]}</li>)}
+                </ul>
+              )}
+              {e.highlights && <h3 class="job-more" data-i18n="experience.more">{t["experience.more"]}</h3>}
+              {e.groups.map((g, gi) => {
+                const key = `exp-${e.id}-g${gi}`;
+                const list = <ul>{g.bullets.map((_, bi) => <li data-i18n={`${key}-b${bi}`}>{t[`${key}-b${bi}`]}</li>)}</ul>;
+                return g.title ? (
+                  <details class="job-group">
+                    <summary><span data-i18n={key}>{t[key]}</span> <span class="job-count">{g.bullets.length}</span></summary>
+                    {list}
+                  </details>
+                ) : list;
+              })}
+            </div>
+          </div>
+        </details>
+      ))}
+    </section>
 
-      <div class="frame p-5 md:p-8 font-mono text-sm" data-label="tail -f">
-        <div class="space-y-1.5">
-          {
-            experience.map((e, i) => (
-              <details open={i === 0} class="experience-entry group border-b border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)] last:border-b-0 py-2">
-                <summary class="cursor-pointer list-none flex flex-wrap items-center gap-x-4 gap-y-1 md:grid md:grid-cols-[13rem_10rem_auto_1fr_auto] hover:bg-[color-mix(in_srgb,var(--color-phosphor)_5%,transparent)] -mx-2 px-2 py-1.5 rounded-sm">
-                  <span class="text-[var(--color-muted)]" data-i18n={`exp-${e.id}-date`}>{t[`exp-${e.id}-date`]}</span>
-                  <span class="text-[var(--color-phosphor)] w-40 truncate">
-                    {e.host}
-                  </span>
-                  <span class="pill !text-[0.625rem]">[FULLSTACK]</span>
-                  <span
-                    class={`text-xs ${e.state === "ACTIVE" ? "text-[var(--color-amber)]" : "text-[var(--color-phosphor)]"}`}
-                  >
-                    {e.state}
-                  </span>
-                  <span class="ml-auto text-[var(--color-muted)] text-xs group-open:rotate-90 transition-transform">
-                    ▸
-                  </span>
-                </summary>
-                <div class="pl-2 md:pl-56 pt-3 pb-2 text-[var(--color-ink)]/90 space-y-2">
-                  <div>
-                    <span
-                      class="text-[var(--color-amber)]"
-                      data-i18n={`exp-${e.id}-title`}
-                    >
-                      {t[`exp-${e.id}-title`]}
-                    </span>
-                    <span class="text-[var(--color-muted)]">
-                      {" "}
-                      · {e.org} ·{" "}
-                      <span data-i18n={`exp-${e.id}-mode`}>
-                        {t[`exp-${e.id}-mode`]}
-                      </span>
-                    </span>
-                  </div>
-                  {e.intro && (
-                    <p class="text-[0.8125rem] text-[var(--color-muted)]" data-i18n={`exp-${e.id}-intro`}>
-                      {t[`exp-${e.id}-intro`]}
-                    </p>
-                  )}
-                  {e.highlights && (
-                    <>
-                      <ul class="list-none space-y-1">
-                        {e.highlights.map((_, hi) => (
-                          <li class="flex gap-2 text-[0.8125rem]">
-                            <span class="sigil shrink-0">—</span>
-                            <span data-i18n={`exp-${e.id}-h${hi}`}>{t[`exp-${e.id}-h${hi}`]}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p class="pt-3 text-xs text-[var(--color-muted)]" data-i18n="experience.more">{t["experience.more"]}</p>
-                    </>
-                  )}
-                  {e.groups.map((g, gi) => {
-                    const key = `exp-${e.id}-g${gi}`;
-                    const list = (
-                      <ul class="list-none space-y-1">
-                        {g.bullets.map((_, bi) => (
-                          <li class="flex gap-2 text-[0.8125rem]">
-                            <span class="sigil shrink-0">—</span>
-                            <span data-i18n={`${key}-b${bi}`}>{t[`${key}-b${bi}`]}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    );
-                    if (!g.title) return list;
-                    return (
-                      <details class="experience-group">
-                        <summary>
-                          <span class="experience-group-marker" aria-hidden="true">▸</span>
-                          <span data-i18n={key}>{t[key]}</span>
-                          <span class="text-[var(--color-muted)] text-xs">({g.bullets.length})</span>
-                        </summary>
-                        {list}
-                      </details>
-                    );
-                  })}
-                  <div class="flex flex-wrap gap-1.5 pt-1">
-                    {e.tech.map((t) => (
-                      <span class="pill !text-[0.625rem]">{t}</span>
-                    ))}
-                  </div>
-                  {e.url && (
-                    <a
-                      href={e.url}
-                      target="_blank"
-                      rel="noopener"
-                      data-access-link
-                      data-access-host={e.host}
-                      class="inline-flex items-center gap-2 text-[0.8125rem] pt-1"
-                    >
-                      <span class="sigil">↗</span> {e.host}
-                    </a>
-                  )}
-                </div>
-              </details>
-            ))
-          }
-        </div>
+    <section id="skills" class="section" data-liquid="reef">
+      <h2 data-dry data-i18n="skills.heading">{t["skills.heading"]}</h2>
+      <div class="skill-rows">
+        {skills.map((group) => (
+          <div>
+            <h3 data-dry data-i18n={`skills.${group.key}`}>{t[`skills.${group.key}`]}</h3>
+            <ul data-dry>{group.items.map((s) => <li data-i18n={`skill-${s}`}>{t[`skill-${s}`]}</li>)}</ul>
+          </div>
+        ))}
       </div>
     </section>
 
-    <!-- ============ SKILLS ============ -->
-    <section
-      id="skills"
-      class="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32 border-t border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-    >
-      <SectionHeader
-        cmd="cat skills.json | jq"
-        label="object"
-        heading={t["skills.heading"]}
-        headingKey="skills.heading"
-      />
-
-      <div class="skills-grid">
-        {
-          skills.map((cat) => (
-            <div class="skill-category">
-              <h3
-                class="skill-title"
-                data-i18n={`skills.${cat.key}`}
-              >
-                {t[`skills.${cat.key}`]}
-              </h3>
-              <ul class="skill-items">
-                {cat.items.map((s) => (
-                  <li class="skill-item" data-i18n={`skill-${s}`}>{t[`skill-${s}`]}</li>
-                ))}
-              </ul>
-            </div>
-          ))
-        }
+    <section id="arcade" class="arcade" data-liquid="ember">
+      <div class="section arcade-intro">
+        <h2 data-dry data-i18n="arcade.heading">{t["arcade.heading"]}</h2>
+        <p class="lead" data-dry data-i18n="arcade.lead">{t["arcade.lead"]}</p>
+        <p data-dry data-i18n="arcade.description">{t["arcade.description"]}</p>
       </div>
+      <HotfixGame />
     </section>
 
-    <section id="arcade" class="arcade-section max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32">
-      <SectionHeader cmd="./anomaly --survive" label="local / offline" heading={t["arcade.heading"]} headingKey="arcade.heading" />
-      <div class="arcade-layout">
-        <div class="arcade-copy">
-          <p class="arcade-lead display" data-i18n="arcade.lead">{t["arcade.lead"]}</p>
-          <div class="arcade-brief">
-            <p data-i18n="arcade.description">{t["arcade.description"]}</p>
-            <div class="arcade-instructions">
-              <span class="sigil" aria-hidden="true">&gt;</span>
-              <p data-i18n="arcade.instructions">{t["arcade.instructions"]}</p>
-            </div>
-            <a href="#contact" class="arcade-contact" data-i18n="arcade.contact">{t["arcade.contact"]}</a>
-          </div>
-        </div>
-        <AnomalyGame />
+    <section id="contact" class="section contact" data-liquid="ocean">
+      <h2 data-dry data-i18n="contact.heading">{t["contact.heading"]}</h2>
+      <div class="contact-side">
+        <p class="lead" data-dry data-i18n="contact.intro">{t["contact.intro"]}</p>
+        <dl data-dry>
+          <div><dt>Email</dt><dd><a href={`mailto:${contact.email}`}>{contact.email}</a></dd></div>
+          <div><dt data-i18n="contact.phone">{t["contact.phone"]}</dt><dd><a href={contact.phoneHref}>{contact.phone}</a></dd></div>
+          <div><dt>GitHub</dt><dd><a href={contact.github} target="_blank" rel="noopener">AegisOdin</a></dd></div>
+          <div><dt>LinkedIn</dt><dd><a href={contact.linkedin} target="_blank" rel="noopener nofollow">neftali-odin-garcia-ramirez</a></dd></div>
+          <div><dt data-i18n="contact.cvLabel">{t["contact.cvLabel"]}</dt><dd><a href={contact.cv} download data-i18n="contact.cvMeta">{t["contact.cvMeta"]}</a></dd></div>
+        </dl>
+        <div class="contact-diver" data-diver="contact" aria-hidden="true"></div>
       </div>
+      <ContactForm />
     </section>
-
-    <!-- ============ CONTACT ============ -->
-    <section
-      id="contact"
-      class="max-w-6xl mx-auto px-5 md:px-8 py-24 md:py-32 border-t border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)]"
-    >
-      <SectionHeader
-        cmd="mail compose"
-        label="--new"
-        heading={t["contact.heading"]}
-        headingKey="contact.heading"
-      />
-
-      <p class="contact-intro" data-i18n="contact.intro">{t["contact.intro"]}</p>
-      <div class="grid md:grid-cols-12 gap-8">
-        <form
-          id="contact-form"
-          action="https://formsubmit.co/odingarra@gmail.com"
-          method="POST"
-          class="md:col-span-7 frame p-6 md:p-7 space-y-4 text-sm"
-          data-label="/dev/stdin"
-        >
-          <input type="hidden" name="_subject" value="Portfolio inbound" />
-          <input
-            type="text"
-            name="_honey"
-            style="display:none"
-            tabindex="-1"
-            autocomplete="off"
-          />
-
-          <label class="block">
-            <span
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-              >to:</span
-            >
-            <div class="mt-1 text-[var(--color-phosphor)]">
-              odingarra@gmail.com <span
-                class="text-[var(--color-muted)]"
-                data-i18n="contact.locked">{t["contact.locked"]}</span>
-            </div>
-          </label>
-
-          <label class="block">
-            <span
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-              data-i18n="contact.from">{t["contact.from"]}</span
-            >
-            <input
-              type="email"
-              name="email"
-              autocomplete="email"
-              required
-              placeholder="you@domain.com"
-              class="mt-1 w-full bg-transparent border-0 border-b border-[color-mix(in_srgb,var(--color-phosphor)_35%,transparent)] outline-none py-1.5 text-[var(--color-ink)] focus:border-[var(--color-phosphor)] caret-[var(--color-phosphor)]"
-            />
-          </label>
-
-          <label class="block">
-            <span
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-              data-i18n="contact.subject">{t["contact.subject"]}</span
-            >
-            <input
-              type="text"
-              name="subject"
-              required
-              placeholder={t["contact.subjectPlaceholder"]}
-              data-i18n-attr={`placeholder:contact.subjectPlaceholder`}
-              class="mt-1 w-full bg-transparent border-0 border-b border-[color-mix(in_srgb,var(--color-phosphor)_35%,transparent)] outline-none py-1.5 text-[var(--color-ink)] focus:border-[var(--color-phosphor)] caret-[var(--color-phosphor)]"
-            />
-          </label>
-
-          <label class="block">
-            <span
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-              data-i18n="contact.message">{t["contact.message"]}</span
-            >
-            <textarea
-              name="message"
-              required
-              rows="6"
-              placeholder={t["contact.bodyPlaceholder"]}
-              data-i18n-attr={`placeholder:contact.bodyPlaceholder`}
-              class="mt-1 w-full bg-transparent border border-[color-mix(in_srgb,var(--color-phosphor)_25%,transparent)] outline-none p-3 text-[var(--color-ink)] focus:border-[var(--color-phosphor)] caret-[var(--color-phosphor)] resize-none"
-            ></textarea>
-          </label>
-
-          <!-- Captcha: in-page math challenge + honeypot + min-time check -->
-          <div class="block">
-            <label
-              for="captcha-input"
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-              data-i18n="contact.challenge">{t["contact.challenge"]}</label
-            >
-            <div class="mt-1 flex items-center gap-3 flex-wrap">
-              <code
-                id="captcha-q"
-                class="text-[var(--color-phosphor)] glow-soft text-sm"
-                >$ echo $((? + ?))</code
-              >
-              <input
-                id="captcha-input"
-                name="captcha_answer"
-                type="text"
-                inputmode="numeric"
-                pattern="-?[0-9]+"
-                aria-describedby="captcha-q captcha-status"
-                autocomplete="off"
-                required
-                placeholder="= ?"
-                class="bg-transparent border-0 border-b border-[color-mix(in_srgb,var(--color-phosphor)_35%,transparent)] outline-none py-1.5 px-2 w-24 text-[var(--color-ink)] focus:border-[var(--color-phosphor)] caret-[var(--color-phosphor)]"
-              />
-              <button
-                type="button"
-                id="captcha-refresh"
-                aria-label={t["contact.refresh"]}
-                data-i18n-attr="aria-label:contact.refresh"
-                class="text-[var(--color-muted)] hover:text-[var(--color-phosphor)] cursor-pointer text-xs"
-                data-i18n="contact.refresh">{t["contact.refresh"]}</button
-              >
-              <span id="captcha-status" role="status" aria-live="polite" class="text-xs"></span>
-            </div>
-            <input
-              type="hidden"
-              id="captcha-expected"
-              name="captcha_expected"
-              value=""
-            />
-            <input type="hidden" id="form-ts" name="form_ts" value="" />
-          </div>
-
-          <button
-            type="submit"
-            id="contact-submit"
-            class="pill !text-[var(--color-bg)] !bg-[var(--color-phosphor)] !border-[var(--color-phosphor)] !text-sm !px-5 !py-2 cursor-pointer hover:!bg-[var(--color-amber)] hover:!border-[var(--color-amber)] transition-colors"
-            data-i18n="contact.send"
-          >
-            {t["contact.send"]}
-          </button>
-        </form>
-
-        <script>
-          import { i18n } from "../i18n";
-          (() => {
-            const form = document.getElementById(
-              "contact-form",
-            ) as HTMLFormElement | null;
-            if (!form) return;
-            const qEl = document.getElementById("captcha-q")!;
-            const expectedEl = document.getElementById(
-              "captcha-expected",
-            ) as HTMLInputElement;
-            const inputEl = document.getElementById(
-              "captcha-input",
-            ) as HTMLInputElement;
-            const statusEl = document.getElementById("captcha-status")!;
-            const tsEl = document.getElementById("form-ts") as HTMLInputElement;
-            const refresh = document.getElementById("captcha-refresh")!;
-            const message = (key: string) => i18n[document.documentElement.lang === "en" ? "en" : "es"][key];
-
-            const rand = (min: number, max: number) =>
-              Math.floor(Math.random() * (max - min + 1)) + min;
-            const ops = ["+", "-", "×"] as const;
-            type Op = (typeof ops)[number];
-
-            function newChallenge() {
-              const a = rand(2, 12);
-              const b = rand(2, 12);
-              const op: Op = ops[rand(0, ops.length - 1)];
-              let answer: number;
-              if (op === "+") answer = a + b;
-              else if (op === "-") answer = a - b;
-              else answer = a * b;
-              qEl.textContent = `$ echo $((${a} ${op === "×" ? "*" : op} ${b}))`;
-              expectedEl.value = String(answer);
-              inputEl.value = "";
-              statusEl.textContent = "";
-              statusEl.removeAttribute("style");
-            }
-
-            newChallenge();
-            tsEl.value = String(Date.now());
-            refresh.addEventListener("click", newChallenge);
-
-            inputEl.addEventListener("input", () => {
-              if (inputEl.value.trim() === expectedEl.value) {
-                statusEl.textContent = "✓ ok";
-                statusEl.style.color = "var(--color-phosphor)";
-              } else {
-                statusEl.textContent = "";
-              }
-            });
-
-            form.addEventListener("submit", (e) => {
-              // honeypot
-              const honey = form.querySelector<HTMLInputElement>(
-                'input[name="_honey"]',
-              );
-              if (honey && honey.value) {
-                e.preventDefault();
-                return;
-              }
-
-              // min-time: reject submissions under 3s (bot signal)
-              const elapsed = Date.now() - Number(tsEl.value || 0);
-              if (elapsed < 3000) {
-                e.preventDefault();
-                statusEl.textContent = message("contact.tooFast");
-                statusEl.style.color = "var(--color-magenta)";
-                return;
-              }
-
-              // captcha
-              if (inputEl.value.trim() !== expectedEl.value) {
-                e.preventDefault();
-                newChallenge();
-                statusEl.textContent = message("contact.wrong");
-                statusEl.style.color = "var(--color-magenta)";
-                inputEl.focus();
-                return;
-              }
-            });
-          })();
-        </script>
-
-        <aside class="md:col-span-5 space-y-4 text-sm">
-          <div class="frame p-5" data-label="/etc/contacts">
-            <div class="space-y-3">
-              <div>
-                <div
-                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-                >
-                  email
-                </div>
-                <a href="mailto:odingarra@gmail.com">odingarra@gmail.com</a>
-              </div>
-              <div>
-                <div
-                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-                >
-                  tel
-                </div>
-                <a href={contact.phoneHref}>{contact.phone}</a>
-              </div>
-              <div>
-                <div
-                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-                >
-                  github
-                </div>
-                <a href={contact.github} target="_blank" rel="noopener">github.com/AegisOdin</a>
-              </div>
-              <div>
-                <div
-                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-                >
-                  linkedin
-                </div>
-                <a
-                  href="https://www.linkedin.com/in/neftali-odin-garcia-ramirez-605536327/"
-                  target="_blank"
-                  rel="noopener nofollow">in/neftali-odin-garcia-ramirez</a
-                >
-              </div>
-              <div>
-                <div
-                  class="text-[var(--color-muted)] text-xs uppercase tracking-widest"
-                >
-                  loc
-                </div>
-                <span class="text-[var(--color-ink)]"
-                  >Morelia, Michoacán, MX · GMT-6</span
-                >
-              </div>
-            </div>
-          </div>
-
-          <div class="frame p-5" data-label="resume">
-            <div
-              class="text-[var(--color-muted)] text-xs uppercase tracking-widest mb-2"
-              data-i18n="contact.cvLabel"
-            >
-              {t["contact.cvLabel"]}
-            </div>
-            <a
-              href="/CV_Neftali_Odin_Garcia.pdf"
-              download
-              class="inline-flex items-center gap-2"
-            >
-              <span class="sigil">▼</span> CV_Neftali_Odin_Garcia.pdf
-            </a>
-            <div
-              class="text-[var(--color-muted)] text-[0.6875rem] mt-2"
-              data-i18n="contact.cvMeta"
-            >
-              {t["contact.cvMeta"]}
-            </div>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ============ FOOTER ============ -->
-    <footer
-      class="border-t border-[color-mix(in_srgb,var(--color-phosphor)_15%,transparent)] mt-12"
-    >
-      <div
-        class="max-w-6xl mx-auto px-5 md:px-8 py-8 flex flex-wrap items-center justify-between gap-3 text-[0.6875rem] text-[var(--color-muted)] uppercase tracking-widest"
-      >
-        <div class="flex items-center gap-3">
-          <img src="/isotype.png" alt="" width="22" height="22" class="isotype isotype--dim" aria-hidden="true" />
-          <span>© 2026 · neftali.odin · <span data-i18n="footer.built"
-            >{t["footer.built"]}</span></span>
-        </div>
-        <div class="flex items-center gap-4">
-          <span
-            >uptime: <span id="uptime" class="text-[var(--color-phosphor)]"
-              >--</span
-            ></span
-          >
-          <span
-            >hash: <span class="text-[var(--color-amber)]">a7f3c12</span></span
-          >
-          <span>EOF</span>
-        </div>
-      </div>
-    </footer>
   </main>
+
+  <footer class="footer" data-liquid="abyss">
+    <p class="footer-credit" data-dry data-i18n="footer.credit">{t["footer.credit"]}</p>
+    <p data-dry>© 2026 Neftali Odín García Ramírez</p>
+    <p data-dry data-i18n="footer.built">{t["footer.built"]}</p>
+  </footer>
 
   <script>
     import { i18n, type Lang } from "../i18n";
 
-    // Mobile nav drawer
-    const mobileToggle = document.getElementById("mobile-nav-toggle");
-    const mobileNav = document.getElementById("mobile-nav");
-    function closeMobileNav() {
-      if (!mobileNav || !mobileToggle) return;
-      mobileNav.classList.add("hidden");
-      mobileToggle.setAttribute("aria-expanded", "false");
-    }
-    mobileToggle?.addEventListener("click", () => {
-      if (!mobileNav) return;
-      const isOpen = !mobileNav.classList.contains("hidden");
-      if (isOpen) {
-        closeMobileNav();
-      } else {
-        mobileNav.classList.remove("hidden");
-        mobileToggle.setAttribute("aria-expanded", "true");
-      }
-    });
-    document.querySelectorAll("[data-mobile-link]").forEach((a) => {
-      a.addEventListener("click", closeMobileNav);
-    });
+    // Menu (small screens)
+    const toggle = document.getElementById("nav-toggle")!;
+    const nav = document.getElementById("site-nav")!;
+    const setMenu = (open: boolean) => {
+      nav.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", () => setMenu(!nav.classList.contains("is-open")));
+    nav.addEventListener("click", (event) => { if ((event.target as HTMLElement).closest("a")) setMenu(false); });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && mobileToggle?.getAttribute("aria-expanded") === "true") {
-        closeMobileNav();
-        mobileToggle.focus();
-      }
+      if (event.key !== "Escape" || !nav.classList.contains("is-open")) return;
+      setMenu(false);
+      toggle.focus();
     });
 
+    // Current section
+    const links = new Map(Array.from(nav.querySelectorAll("a")).map((a) => [a.hash.slice(1), a]));
+    const spy = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const link = links.get(entry.target.id);
+        if (entry.isIntersecting) link?.setAttribute("aria-current", "location");
+        else link?.removeAttribute("aria-current");
+      }
+    }, { rootMargin: "-45% 0px -54% 0px" });
+    links.forEach((_, id) => { const section = document.getElementById(id); if (section) spy.observe(section); });
+
+    // Language
     let stored: string | null = null;
     try { stored = localStorage.getItem("lang"); } catch { /* Keep the default language when storage is unavailable. */ }
-    let current: Lang = stored === "en" || stored === "es" ? stored : "es";
+    let current: Lang = stored === "en" ? "en" : "es";
 
-    function apply(lang: Lang) {
-      const dict = i18n[lang];
-      document.documentElement.lang = lang;
+    function apply(next: Lang) {
+      const dict = i18n[next];
+      document.documentElement.lang = next;
       document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
-        const key = el.getAttribute("data-i18n");
-        if (!key) return;
-        const val = dict[key];
-        if (val == null) return;
-        if (val.includes("<")) el.innerHTML = val;
-        else el.textContent = val;
+        const value = dict[el.dataset.i18n!];
+        if (value == null) return;
+        if (value.includes("<")) el.innerHTML = value;
+        else el.textContent = value;
       });
-      document
-        .querySelectorAll<HTMLElement>("[data-i18n-attr]")
-        .forEach((el) => {
-          const spec = el.getAttribute("data-i18n-attr");
-          if (!spec) return;
-          const [attr, key] = spec.split(":");
-          const val = dict[key];
-          if (val != null) el.setAttribute(attr, val);
-        });
-      try { localStorage.setItem("lang", lang); } catch { /* Language switching works without storage. */ }
-      current = lang;
+      document.querySelectorAll<HTMLElement>("[data-i18n-attr]").forEach((el) => {
+        const [attr, key] = el.dataset.i18nAttr!.split(":");
+        if (dict[key] != null) el.setAttribute(attr, dict[key]);
+      });
+      try { localStorage.setItem("lang", next); } catch { /* Language switching works without storage. */ }
+      current = next;
     }
-
     if (current !== "es") apply(current);
+    document.getElementById("lang-toggle")?.addEventListener("click", () => apply(current === "es" ? "en" : "es"));
 
-    const toggle = document.getElementById("lang-toggle");
-    toggle?.addEventListener("click", () =>
-      apply(current === "es" ? "en" : "es"),
-    );
-
-    // Section reveal: progressive enhancement, never required for scrolling.
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const sections = Array.from(
-      document.querySelectorAll<HTMLElement>("main > section:not(#hero)"),
-    );
-
-    if ("IntersectionObserver" in window && !reduceMotion) {
-      document.documentElement.classList.add("motion-ready");
-
-      const reveal = (el: HTMLElement) => el.classList.add("in");
-      const io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            reveal(entry.target as HTMLElement);
-            io.unobserve(entry.target);
-          });
-        },
-        { rootMargin: "0px 0px -15% 0px", threshold: 0.01 },
-      );
-
-      requestAnimationFrame(() => {
-        const vh = window.innerHeight;
-        sections.forEach((section) => {
-          section.classList.add("wipe");
-          const box = section.getBoundingClientRect();
-          const visibleOnLoad = box.top < vh * 0.92 && box.bottom > 0;
-          if (visibleOnLoad) {
-            // Already visible on load: reveal immediately, skip observer.
-            reveal(section);
-          } else {
-            io.observe(section);
-          }
-        });
-      });
-
-      // If an observer stalls, prefer visible content over a stuck reveal.
-      setTimeout(() => {
-        sections.forEach(reveal);
-      }, 2400);
-    } else {
-      sections.forEach((section) => section.classList.add("in"));
-    }
-
-    // Uptime since first visit (or since 2022-08-01 as career start)
-    const start = new Date("2022-08-01T00:00:00Z").getTime();
-    const upt = document.getElementById("uptime");
-    function tick() {
-      const ms = Date.now() - start;
-      const days = Math.floor(ms / 86400000);
-      const hrs = Math.floor((ms % 86400000) / 3600000);
-      const mins = Math.floor((ms % 3600000) / 60000);
-      if (upt) upt.textContent = `${days}d ${hrs}h ${mins}m`;
-    }
-    tick();
-    setInterval(tick, 60000);
-
-    // Konami → hire-me
-    const konami = [
-      "ArrowUp",
-      "ArrowUp",
-      "ArrowDown",
-      "ArrowDown",
-      "ArrowLeft",
-      "ArrowRight",
-      "ArrowLeft",
-      "ArrowRight",
-      "b",
-      "a",
-    ];
-    let ki = 0;
-    window.addEventListener("keydown", (e) => {
-      if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable], [data-anomaly]")) || document.querySelector('[aria-modal="true"][aria-hidden="false"]')) {
-        ki = 0;
-        return;
-      }
-      if (e.key === konami[ki]) {
-        ki++;
-        if (ki === konami.length) {
-          window.__cmd?.hire();
-          ki = 0;
-        }
-      } else {
-        ki = 0;
-      }
+    // Konami code opens the contact dialog
+    const konami = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+    let step = 0;
+    window.addEventListener("keydown", (event) => {
+      const busy = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable], [data-hotfix]");
+      if (event.defaultPrevented || busy || document.querySelector('[aria-modal="true"][aria-hidden="false"]')) { step = 0; return; }
+      step = event.key === konami[step] ? step + 1 : 0;
+      if (step === konami.length) { step = 0; window.__cmd?.hire(); }
     });
   </script>
 </BaseLayout>

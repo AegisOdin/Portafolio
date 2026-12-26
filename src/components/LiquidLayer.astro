@@ -1,0 +1,16 @@
+---
+// Living liquid behind the whole page. It sits between the flat section colors and the content.
+// Page reading: src/lib/liquid/page.ts · drawing: src/lib/liquid/scene.ts
+---
+
+<canvas class="liquid" data-liquid-canvas aria-hidden="true"></canvas>
+
+<script>
+  import model from "../assets/diver.glb?url";
+  import { mountLiquid } from "../lib/liquid/page";
+
+  const canvas = document.querySelector<HTMLCanvasElement>("[data-liquid-canvas]");
+  const start = () => { if (canvas) mountLiquid(canvas, model).catch((error) => console.error("The liquid could not start", error)); };
+  // After the first paint: text and flat colors do not wait for it
+  requestAnimationFrame(() => setTimeout(start));
+</script>

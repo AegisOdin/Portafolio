@@ -1,6 +1,6 @@
-// Headless balance check for ANOMALY. A simple kiting bot plays full runs.
-// Usage: node scripts/anomaly-sim.ts [runs=6] [skill=0.8]
-import { createGame, update, choose, drainEvents, type Game } from "../src/lib/anomaly/engine.ts";
+// Headless balance check for HOTFIX. A simple kiting bot plays full runs.
+// Usage: node scripts/hotfix-sim.ts [runs=6] [skill=0.8]
+import { createGame, update, choose, drainEvents, type Game } from "../src/lib/hotfix/engine.ts";
 
 const runs = Number(process.argv[2] ?? 6);
 const skill = Number(process.argv[3] ?? 0.8); // 0 = stands still, 1 = kites well
@@ -13,9 +13,9 @@ function botMove(g: Game) {
   for (const e of g.enemies) {
     const dx = p.x - e.x, dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
-    const reach = e.kind === "sentinel" ? 220 : 130;
+    const reach = e.kind === "monolith" ? 220 : 130;
     if (d > reach) continue;
-    const w = ((reach - d) / reach) ** 2 * (e.kind === "sentinel" ? 6 : 2.5);
+    const w = ((reach - d) / reach) ** 2 * (e.kind === "monolith" ? 6 : 2.5);
     rx += (dx / d) * w; ry += (dy / d) * w;
   }
   // Greed: walk toward the nearest gem.

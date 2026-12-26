@@ -1,0 +1,99 @@
+---
+// Posts to FormSubmit. Spam checks run in the page: honeypot, minimum time and a sum.
+import { i18n } from "../i18n";
+const t = i18n.es;
+---
+
+<form id="contact-form" class="form" data-dry action="https://formsubmit.co/odingarra@gmail.com" method="POST">
+  <input type="hidden" name="_subject" value="Portfolio inbound" />
+  <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
+
+  <label>
+    <span data-i18n="contact.from">{t["contact.from"]}</span>
+    <input type="email" name="email" autocomplete="email" required placeholder="you@domain.com" />
+  </label>
+  <label>
+    <span data-i18n="contact.subject">{t["contact.subject"]}</span>
+    <input
+      type="text" name="subject" required
+      placeholder={t["contact.subjectPlaceholder"]}
+      data-i18n-attr="placeholder:contact.subjectPlaceholder"
+    />
+  </label>
+  <label>
+    <span data-i18n="contact.message">{t["contact.message"]}</span>
+    <textarea
+      name="message" required rows="6"
+      placeholder={t["contact.bodyPlaceholder"]}
+      data-i18n-attr="placeholder:contact.bodyPlaceholder"
+    ></textarea>
+  </label>
+
+  <div class="form-check">
+    <label for="captcha-input" data-i18n="contact.challenge">{t["contact.challenge"]}</label>
+    <div>
+      <output id="captcha-q">? + ?</output>
+      <input
+        id="captcha-input" name="captcha_answer" type="text" inputmode="numeric" pattern="-?[0-9]+"
+        aria-describedby="captcha-q captcha-status" autocomplete="off" required
+      />
+      <button type="button" id="captcha-refresh" class="text-button" data-i18n="contact.refresh">{t["contact.refresh"]}</button>
+    </div>
+    <p id="captcha-status" role="status" aria-live="polite"></p>
+    <input type="hidden" id="captcha-expected" name="captcha_expected" value="" />
+    <input type="hidden" id="form-ts" name="form_ts" value="" />
+  </div>
+
+  <button type="submit" class="button button--ink" data-i18n="contact.send">{t["contact.send"]}</button>
+</form>
+
+<script>
+  import { i18n } from "../i18n";
+
+  const form = document.querySelector<HTMLFormElement>("#contact-form");
+  if (form) {
+    const pick = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const question = pick("captcha-q");
+    const expected = pick<HTMLInputElement>("captcha-expected");
+    const input = pick<HTMLInputElement>("captcha-input");
+    const status = pick("captcha-status");
+    const opened = pick<HTMLInputElement>("form-ts");
+    const message = (key: string) => i18n[document.documentElement.lang === "en" ? "en" : "es"][key];
+    const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+    function newChallenge() {
+      const a = rand(2, 12), b = rand(2, 12);
+      const [sign, answer] = ([["+", a + b], ["−", a - b], ["×", a * b]] as const)[rand(0, 2)];
+      question.textContent = `${a} ${sign} ${b} =`;
+      expected.value = String(answer);
+      input.value = "";
+      status.textContent = "";
+    }
+
+    newChallenge();
+    opened.value = String(Date.now());
+    pick("captcha-refresh").addEventListener("click", newChallenge);
+    input.addEventListener("input", () => {
+      status.textContent = input.value.trim() === expected.value ? message("contact.ok") : "";
+    });
+
+    form.addEventListener("submit", (event) => {
+      if (form.querySelector<HTMLInputElement>('input[name="_honey"]')?.value) {
+        event.preventDefault();
+        return;
+      }
+      // People need more than three seconds; bots do not.
+      if (Date.now() - Number(opened.value || 0) < 3000) {
+        event.preventDefault();
+        status.textContent = message("contact.tooFast");
+        return;
+      }
+      if (input.value.trim() !== expected.value) {
+        event.preventDefault();
+        newChallenge();
+        status.textContent = message("contact.wrong");
+        input.focus();
+      }
+    });
+  }
+</script>

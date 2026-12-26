@@ -1,5 +1,5 @@
 /**
- * ANOMALY — a survivors-style run for the /dev/arcade cabinet.
+ * HOTFIX — a survivors-style run for the /dev/arcade cabinet.
  *
  * Pure simulation: no DOM, no canvas. The Astro component feeds it input and
  * a fixed timestep, the renderer only reads it, and a headless bot can play it
@@ -10,10 +10,10 @@ export type WeaponId = "ping" | "fork" | "firewall" | "grep" | "rmrf" | "pipe";
 export type PassiveId = "overclock" | "sudo" | "ram" | "cache" | "nice" | "patch" | "threads";
 export type BonusId = "reboot";
 export type ItemId = WeaponId | PassiveId;
-export type EnemyKind = "fragment" | "glitch" | "daemon" | "agent" | "sentinel";
+export type EnemyKind = "nil" | "timeout" | "deadlock" | "regression" | "monolith";
 export type GameStatus = "running" | "levelup" | "over" | "won";
 export type Tone = "accent" | "ink" | "amber" | "cyan" | "magenta" | "danger";
-export type WarningKey = "agents" | "swarm" | "storm" | "sentinel" | "purge";
+export type WarningKey = "regressions" | "swarm" | "storm" | "monolith" | "friday";
 
 export const RUN_SECONDS = 600;
 export const MAX_WEAPONS = 4;
@@ -66,11 +66,11 @@ interface EnemySpec {
   hp: number; speed: number; radius: number; damage: number; xp: number; mass: number;
 }
 const ENEMIES: Record<EnemyKind, EnemySpec> = {
-  fragment: { hp: 8, speed: 50, radius: 8, damage: 7, xp: 1, mass: 1 },
-  glitch: { hp: 6, speed: 68, radius: 7, damage: 6, xp: 1, mass: 0.8 },
-  daemon: { hp: 42, speed: 36, radius: 13, damage: 12, xp: 3, mass: 3 },
-  agent: { hp: 150, speed: 104, radius: 10, damage: 16, xp: 12, mass: 2.5 },
-  sentinel: { hp: 1500, speed: 44, radius: 30, damage: 24, xp: 60, mass: 30 },
+  nil: { hp: 8, speed: 50, radius: 8, damage: 7, xp: 1, mass: 1 },
+  timeout: { hp: 6, speed: 68, radius: 7, damage: 6, xp: 1, mass: 0.8 },
+  deadlock: { hp: 42, speed: 36, radius: 13, damage: 12, xp: 3, mass: 3 },
+  regression: { hp: 150, speed: 104, radius: 10, damage: 16, xp: 12, mass: 2.5 },
+  monolith: { hp: 1500, speed: 44, radius: 30, damage: 24, xp: 60, mass: 30 },
 };
 
 export interface Player {
@@ -92,7 +92,7 @@ export interface Enemy {
   flash: number; // hit flash, seconds
   variant: number; // sprite variant chosen at spawn
   timer: number; // behaviour clock: blink, dodge, dash
-  phase: number; // sentinel: 0 chase · 1 telegraph · 2 dash
+  phase: number; // monolith: 0 chase · 1 telegraph · 2 dash
   dx: number; dy: number; // dash direction
   lastFork: number;
   slow: number;
@@ -327,21 +327,21 @@ function dropGem(g: Game, x: number, y: number, value: number) {
 function kill(g: Game, e: Enemy) {
   e.dead = true;
   g.kills++;
-  const tone: Tone = e.kind === "daemon" ? "amber" : e.kind === "glitch" ? "cyan" : e.kind === "fragment" ? "accent" : "ink";
-  if (e.kind === "sentinel") {
+  const tone: Tone = e.kind === "deadlock" ? "amber" : e.kind === "timeout" ? "cyan" : e.kind === "nil" ? "accent" : "ink";
+  if (e.kind === "monolith") {
     for (let i = 0; i < 6; i++) dropGem(g, e.x + (g.rng() - 0.5) * 60, e.y + (g.rng() - 0.5) * 60, 10);
     g.pickups.push({ x: e.x, y: e.y, kind: "chest", t: 0 });
     g.rings.push({ x: e.x, y: e.y, from: 10, to: 220, t: 0, life: 0.7, tone: "danger" });
     burst(g, e.x, e.y, 48, "danger", 220);
     g.shake = Math.max(g.shake, 14);
-  } else if (e.kind === "agent") {
+  } else if (e.kind === "regression") {
     dropGem(g, e.x, e.y, e.xp);
     g.pickups.push({ x: e.x + 12, y: e.y, kind: "chest", t: 0 });
     burst(g, e.x, e.y, 18, "ink", 160);
   } else {
     dropGem(g, e.x, e.y, e.xp);
-    if (e.kind === "daemon" && g.rng() < 0.05) g.pickups.push({ x: e.x, y: e.y, kind: "heal", t: 0 });
-    burst(g, e.x, e.y, e.kind === "daemon" ? 8 : 4, tone);
+    if (e.kind === "deadlock" && g.rng() < 0.05) g.pickups.push({ x: e.x, y: e.y, kind: "heal", t: 0 });
+    burst(g, e.x, e.y, e.kind === "deadlock" ? 8 : 4, tone);
   }
   if (g.boss === e) {
     g.boss = null;
@@ -354,7 +354,7 @@ function kill(g: Game, e: Enemy) {
 function makeEnemy(g: Game, kind: EnemyKind, x: number, y: number): Enemy {
   const spec = ENEMIES[kind];
   const hpScale = 1 + g.time / 140;
-  const jitter = kind === "fragment" ? 0.85 + g.rng() * 0.3 : 1;
+  const jitter = kind === "nil" ? 0.85 + g.rng() * 0.3 : 1;
   const hp = spec.hp * hpScale;
   return {
     kind, x, y, kx: 0, ky: 0, hp, maxHp: hp,
@@ -363,7 +363,7 @@ function makeEnemy(g: Game, kind: EnemyKind, x: number, y: number): Enemy {
     damage: spec.damage * (1 + g.time / 320),
     xp: spec.xp, mass: spec.mass,
     flash: 0, variant: Math.floor(g.rng() * 64),
-    timer: kind === "sentinel" ? 3.5 : 0.6 + g.rng(), phase: 0, dx: 0, dy: 0,
+    timer: kind === "monolith" ? 3.5 : 0.6 + g.rng(), phase: 0, dx: 0, dy: 0,
     lastFork: -1, slow: 0, mark: 0, dead: false,
   };
 }
@@ -375,7 +375,7 @@ function edgePoint(g: Game, angle?: number) {
 }
 
 function spawn(g: Game, kind: EnemyKind, angle?: number) {
-  if (g.enemies.length >= g.maxEnemies && kind !== "sentinel" && kind !== "agent") return;
+  if (g.enemies.length >= g.maxEnemies && kind !== "monolith" && kind !== "regression") return;
   const p = edgePoint(g, angle);
   const e = makeEnemy(g, kind, p.x, p.y);
   g.enemies.push(e);
@@ -393,23 +393,23 @@ function spawnRing(g: Game, kind: EnemyKind, count: number) {
 }
 
 function spawnBoss(g: Game) {
-  const e = spawn(g, "sentinel");
+  const e = spawn(g, "monolith");
   if (!e) return;
   g.boss = e;
   g.events.push({ type: "boss", active: true });
 }
 
 const SCRIPT: Array<{ at: number; warn: WarningKey; run: (g: Game) => void }> = [
-  { at: 60, warn: "agents", run: (g) => { spawn(g, "agent"); } },
-  { at: 150, warn: "swarm", run: (g) => spawnRing(g, "fragment", 26) },
-  { at: 180, warn: "agents", run: (g) => { for (let i = 0; i < 2; i++) spawn(g, "agent"); } },
-  { at: 270, warn: "storm", run: (g) => spawnRing(g, "glitch", 30) },
-  { at: 300, warn: "sentinel", run: spawnBoss },
-  { at: 390, warn: "swarm", run: (g) => spawnRing(g, "daemon", 16) },
-  { at: 420, warn: "agents", run: (g) => { for (let i = 0; i < 3; i++) spawn(g, "agent"); } },
-  { at: 480, warn: "sentinel", run: (g) => { spawnBoss(g); for (let i = 0; i < 2; i++) spawn(g, "agent"); } },
-  { at: 540, warn: "agents", run: (g) => { for (let i = 0; i < 4; i++) spawn(g, "agent"); } },
-  { at: 570, warn: "purge", run: (g) => spawnRing(g, "daemon", 28) },
+  { at: 60, warn: "regressions", run: (g) => { spawn(g, "regression"); } },
+  { at: 150, warn: "swarm", run: (g) => spawnRing(g, "nil", 26) },
+  { at: 180, warn: "regressions", run: (g) => { for (let i = 0; i < 2; i++) spawn(g, "regression"); } },
+  { at: 270, warn: "storm", run: (g) => spawnRing(g, "timeout", 30) },
+  { at: 300, warn: "monolith", run: spawnBoss },
+  { at: 390, warn: "swarm", run: (g) => spawnRing(g, "deadlock", 16) },
+  { at: 420, warn: "regressions", run: (g) => { for (let i = 0; i < 3; i++) spawn(g, "regression"); } },
+  { at: 480, warn: "monolith", run: (g) => { spawnBoss(g); for (let i = 0; i < 2; i++) spawn(g, "regression"); } },
+  { at: 540, warn: "regressions", run: (g) => { for (let i = 0; i < 4; i++) spawn(g, "regression"); } },
+  { at: 570, warn: "friday", run: (g) => spawnRing(g, "deadlock", 28) },
 ];
 
 function pickKind(g: Game): EnemyKind {
@@ -417,8 +417,8 @@ function pickKind(g: Game): EnemyKind {
   const glitch = t > 40 ? Math.min(0.8, (t - 40) / 150) : 0;
   const daemon = t > 110 ? Math.min(0.6, (t - 110) / 220) : 0;
   const roll = g.rng() * (1 + glitch + daemon);
-  if (roll < 1) return "fragment";
-  return roll < 1 + glitch ? "glitch" : "daemon";
+  if (roll < 1) return "nil";
+  return roll < 1 + glitch ? "timeout" : "deadlock";
 }
 
 function runSpawner(g: Game, dt: number) {
@@ -665,20 +665,20 @@ export function update(g: Game, dt: number, move: MoveInput) {
     dx /= dist; dy /= dist;
     let speed = e.speed * (e.slow > 0 ? 0.6 : 1);
     e.timer -= dt;
-    if (e.kind === "glitch" && e.timer <= 0) {
+    if (e.kind === "timeout" && e.timer <= 0) {
       e.timer = 0.9 + g.rng() * 0.8;
       const jump = Math.min(58, dist - 26);
       if (jump > 8) {
-        g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.25, kind: "glitch" });
+        g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.25, kind: "timeout" });
         e.x += dx * jump + (g.rng() - 0.5) * 24;
         e.y += dy * jump + (g.rng() - 0.5) * 24;
       }
-    } else if (e.kind === "sentinel") {
+    } else if (e.kind === "monolith") {
       if (e.phase === 0 && e.timer <= 0) { e.phase = 1; e.timer = 0.9; e.dx = dx; e.dy = dy; }
       else if (e.phase === 1) { speed = 0; if (e.timer <= 0) { e.phase = 2; e.timer = 0.6; } }
       else if (e.phase === 2) {
         speed = 330; dx = e.dx; dy = e.dy;
-        if (g.rng() < 0.5) g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.3, kind: "sentinel" });
+        if (g.rng() < 0.5) g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.3, kind: "monolith" });
         if (e.timer <= 0) { e.phase = 0; e.timer = 4.2; }
       }
     }
@@ -686,7 +686,7 @@ export function update(g: Game, dt: number, move: MoveInput) {
     e.y += (dy * speed + e.ky) * dt;
     const decay = Math.exp(-9 * dt);
     e.kx *= decay; e.ky *= decay;
-    if (dist > far && e.kind !== "sentinel") {
+    if (dist > far && e.kind !== "monolith") {
       // Stragglers re-enter ahead of the player instead of trailing forever.
       const a = Math.atan2(p.fy, p.fx) + (g.rng() - 0.5) * 1.6;
       const point = edgePoint(g, a);
@@ -763,14 +763,14 @@ function updateShots(g: Game, dt: number) {
       query(g, s.x, s.y, 5 + MAX_REACH + 40, (e) => {
         if (spent || s.hit.includes(e)) return;
         const d = Math.hypot(e.x - s.x, e.y - s.y);
-        if (e.kind === "agent" && e.timer <= 0 && d < 46 + e.radius) {
-          // Agents read the packet and sidestep it — once in a while.
+        if (e.kind === "regression" && e.timer <= 0 && d < 46 + e.radius) {
+          // Regressions read the packet and sidestep it — once in a while.
           e.timer = 1.3;
           const side = g.rng() < 0.5 ? 1 : -1;
           const sp = Math.hypot(s.vx, s.vy) || 1;
           e.kx += (-s.vy / sp) * side * 420;
           e.ky += (s.vx / sp) * side * 420;
-          g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.35, kind: "agent" });
+          g.ghosts.push({ x: e.x, y: e.y, t: 0, life: 0.35, kind: "regression" });
           s.hit.push(e);
           return;
         }

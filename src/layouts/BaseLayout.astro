@@ -10,7 +10,7 @@ const SITE_URL = "https://odingarra.dev";
 const {
   title = "Neftali Odín García Ramírez — Full Stack Developer · Morelia, MX",
   description = "Desarrollador Full Stack y Odoo en Morelia, estudiante de Ingeniería en Sistemas Computacionales (2022–2027). Python, FastAPI, TypeScript, NestJS, React, Vue y PostgreSQL.",
-  image = "/og.png",
+  image = "/og.png?v=2",
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, SITE_URL).toString();
@@ -99,8 +99,8 @@ const profilePage = {
     <meta name="description" content={description} />
     <meta name="author" content="Neftali Odín García Ramírez" />
     <meta name="keywords" content="Neftali Odín, Neftali Odin Garcia, Odin Garcia Ramirez, full stack developer Morelia, desarrollador full stack México, TypeScript developer, Vue developer, Nuxt developer, React developer, Next.js developer, Laravel developer, Node.js developer, Strapi developer, Odoo developer, Morelia Michoacán developer, Python developer, FastAPI developer, NestJS developer, hire full stack developer, portfolio Neftali Odin" />
-    <meta name="theme-color" content="#0a0e0a" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#c8ff1f" />
+    <meta name="color-scheme" content="light" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="googlebot" content="index, follow" />
     <link rel="canonical" href={canonical} />
@@ -149,7 +149,7 @@ const profilePage = {
     <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="msapplication-TileColor" content="#0a0e0a" />
+    <meta name="msapplication-TileColor" content="#c8ff1f" />
     <meta name="msapplication-TileImage" content="/android-chrome-192.png" />
 
     <!-- Fonts: non-blocking load via preload+swap. Falls back to system fonts until ready. -->
@@ -158,13 +158,13 @@ const profilePage = {
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=VT323&family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Special+Elite&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wght@400..700&display=swap"
       onload="this.onload=null;this.rel='stylesheet'"
     />
     <noscript>
       <link
         rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=VT323&family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Special+Elite&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wght@400..700&display=swap"
       />
     </noscript>
 
@@ -177,15 +177,8 @@ const profilePage = {
     <script type="application/ld+json" set:html={JSON.stringify(profilePage)} />
     <slot name="head-extras" />
 
-    <!-- Early theme restore — prevents flash of wrong theme on reload -->
-    <script is:inline>
-      try {
-        const t = localStorage.getItem("theme");
-        if (t && t !== "green") document.documentElement.setAttribute("data-theme", t);
-      } catch { /* localStorage blocked — fall back to default */ }
-    </script>
   </head>
-  <body class="scanlines crt">
+  <body>
     <a href="#main" class="skip-link">Saltar al contenido</a>
     <slot />
   </body>

@@ -1,0 +1,157 @@
+---
+// Hero + "four layers". The hero is a carousel of four shots, each with its own color; text and background
+// of a shot share one wipe. Scrolling then splits the diver into the four layers.
+// Everything behind the text is drawn by LiquidLayer.astro (framing: src/lib/liquid/shots.ts).
+import { i18n } from "../i18n";
+import { contact } from "../data/cv";
+const t = i18n.es;
+const layers = [1, 2, 3, 4];
+// length and lines size the vertical title: its longest line, in em, in Archivo at 62% width
+const shots = [
+  { key: "s1", liquid: "acid", length: 3.08, lines: 2 },
+  { key: "s2", liquid: "foam", length: 4.2, lines: 2, href: "#experience", light: true },
+  { key: "s3", liquid: "coral", length: 3.36, lines: 2, href: "#projects" },
+  { key: "s4", liquid: "abyss", length: 2.74, lines: 1, href: "#arcade", light: true },
+];
+---
+
+<div class="stage" data-stage data-shot="0">
+  <div class="stage-track" aria-hidden="true">
+    <div class="stage-view" data-diver="stage">
+      {layers.map((n) => (
+        <span class="stage-tag" data-stage-tag><b>{n}</b><span data-i18n={`stack.${n}.title`}>{t[`stack.${n}.title`]}</span></span>
+      ))}
+    </div>
+  </div>
+
+  <section id="hero" class="hero" aria-label={t["hero.shots"]} data-i18n-attr="aria-label:hero.shots">
+    {shots.map(({ liquid }, i) => <div class:list={["hero-back", { "is-active": i === 0 }]} data-liquid={liquid} data-wipe></div>)}
+    {shots.map(({ key, href, light, length, lines }, i) => (
+      <div class:list={["hero-slide", { "is-active": i === 0, "hero-slide--light": light }]} role="group" aria-label={`${i + 1} / ${shots.length}`} data-slide>
+        {i === 0
+          ? <h1 class="hero-title" style={`--length: ${length}; --lines: ${lines}`} data-dry>Neftali<br />Odín</h1>
+          : <h2 class="hero-title" style={`--length: ${length}; --lines: ${lines}`} data-dry data-i18n={`hero.${key}.title`} set:html={t[`hero.${key}.title`]} />}
+        <div class="hero-copy" data-dry>
+          {i === 0 && (
+            <p class="hero-role">
+              <span data-i18n="hero.role">{t["hero.role"]}</span>
+              <span class="chip" data-i18n="hero.status">{t["hero.status"]}</span>
+            </p>
+          )}
+          <p class="hero-statement" data-i18n={`hero.${key}.text`}>{t[`hero.${key}.text`]}</p>
+          <div class="actions">
+            {i === 0 ? (
+              <Fragment>
+                <a class="button button--ink" href="#projects" data-i18n="hero.btnProjects">{t["hero.btnProjects"]}</a>
+                <a class="button" href={contact.cv} download data-i18n="hero.btnCv">{t["hero.btnCv"]}</a>
+              </Fragment>
+            ) : (
+              <a class="button button--ink" href={href} data-i18n={`hero.${key}.cta`}>{t[`hero.${key}.cta`]}</a>
+            )}
+          </div>
+        </div>
+      </div>
+    ))}
+
+    <div class="shots" data-shots>
+      {shots.map(({ key }, i) => (
+        <button type="button" data-go aria-current={i === 0 ? "true" : undefined}>
+          <span data-i18n={`hero.${key}.label`}>{t[`hero.${key}.label`]}</span><i aria-hidden="true"></i>
+        </button>
+      ))}
+      <button type="button" class="shots-pause" data-shots-pause aria-pressed="false" aria-label={t["hero.pause"]} data-i18n-attr="aria-label:hero.pause" hidden>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path class="when-playing" d="M3 2h4v12H3zM9 2h4v12H9z" /><path class="when-paused" d="M4 2l10 6-10 6z" />
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <section id="stack" class="stack" data-liquid="abyss">
+    <div class="stack-intro">
+      <h2 data-dry data-i18n="stack.heading" set:html={t["stack.heading"]} />
+      <p data-dry data-i18n="stack.intro">{t["stack.intro"]}</p>
+    </div>
+    <ol class="stack-list">
+      {layers.map((n) => (
+        <li data-stage-layer>
+          <div data-dry>
+            <h3 data-i18n={`stack.${n}.title`}>{t[`stack.${n}.title`]}</h3>
+            <p data-i18n={`stack.${n}.text`}>{t[`stack.${n}.text`]}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+</div>
+
+<script>
+  function mount(stage: HTMLElement) {
+    const all = (selector: string) => Array.from(stage.querySelectorAll<HTMLElement>(selector));
+    const hero = stage.querySelector<HTMLElement>("#hero")!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const slides = all("[data-slide]");
+    const backs = all("[data-wipe]");
+    const buttons = all("[data-go]");
+    const pause = stage.querySelector<HTMLButtonElement>("[data-shots-pause]")!;
+    let current = 0;
+    let leaveTimer = 0;
+
+    function show(next: number) {
+      const index = (next + slides.length) % slides.length;
+      if (index === current) return;
+      const old = [slides[current], backs[current]];
+      [...slides, ...backs].forEach((el) => el.classList.remove("is-leaving"));
+      old.forEach((el) => el.classList.replace("is-active", "is-leaving"));
+      [slides[index], backs[index]].forEach((el) => el.classList.add("is-active"));
+      clearTimeout(leaveTimer);
+      leaveTimer = window.setTimeout(() => old.forEach((el) => el.classList.remove("is-leaving")), reduced ? 0 : 720);
+      buttons[current].removeAttribute("aria-current");
+      buttons[index].setAttribute("aria-current", "true");
+      stage.dataset.shot = String(index);
+      current = index;
+    }
+
+    /** Autoplay is the progress bar itself: when its CSS animation ends, the next shot starts. */
+    function setPlaying(on: boolean) {
+      hero.classList.toggle("is-playing", on);
+      pause.setAttribute("aria-pressed", String(!on));
+    }
+    function choose(index: number) {
+      setPlaying(false); // once the visitor takes over, it stays theirs
+      show(index);
+    }
+
+    hero.addEventListener("animationend", (event) => { if (event.animationName === "shot-fill") show(current + 1); });
+    buttons.forEach((button, i) => button.addEventListener("click", () => choose(i)));
+    pause.addEventListener("click", () => setPlaying(!hero.classList.contains("is-playing")));
+    stage.querySelector("[data-shots]")!.addEventListener("keydown", (event) => {
+      const { key } = event as KeyboardEvent;
+      if (key !== "ArrowRight" && key !== "ArrowLeft") return;
+      event.preventDefault();
+      choose(current + (key === "ArrowRight" ? 1 : -1));
+      buttons[current].focus();
+    });
+
+    let touch: { x: number; y: number } | null = null;
+    hero.addEventListener("pointerdown", (event) => { touch = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY }; });
+    hero.addEventListener("pointercancel", () => { touch = null; });
+    hero.addEventListener("pointerup", (event) => {
+      if (!touch) return;
+      const dx = event.clientX - touch.x, dy = event.clientY - touch.y;
+      touch = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) choose(current + (dx < 0 ? 1 : -1));
+    });
+
+    if (!reduced) {
+      pause.hidden = false;
+      setPlaying(true);
+    }
+
+    // The shots wait while the hero is mostly out of sight
+    new IntersectionObserver(([entry]) => hero.classList.toggle("is-idle", entry.intersectionRatio < 0.7), { threshold: 0.7 }).observe(hero);
+  }
+
+  const stage = document.querySelector<HTMLElement>("[data-stage]");
+  if (stage) mount(stage);
+</script>
