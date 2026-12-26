@@ -46,6 +46,8 @@ export interface Frame {
   /** CSS pixels the page moved up since the last frame. */
   scroll: number;
   springs: Spring[];
+  /** Opacity of the liquid, 0 to 1. The diver is always solid. */
+  strength: number;
 }
 
 export interface LiquidOptions {
@@ -171,12 +173,13 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
     });
   }
 
-  function paint({ panels, actor }: Frame) {
+  function paint({ panels, actor, strength }: Frame) {
     const u = surface.uniforms, s = diver.shared, snap = (v: number) => Math.round(v * ratio) / ratio;
     u.uInk.value = s.uInk.value = fluid.ink.read.texture;
     u.uRelief.value = fluid.relief.read.texture;
     u.uDry.value = fluid.dry.texture;
     u.uTime.value = time;
+    u.uStrength.value = strength;
     // Scroll that was not simulated yet moves the picture instead, so the liquid never trembles
     u.uDrift.value = s.uDrift.value = drift / height;
     renderer.setRenderTarget(null);

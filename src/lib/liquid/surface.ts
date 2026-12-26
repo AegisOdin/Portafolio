@@ -18,7 +18,7 @@ export function createSurface() {
       uniform sampler2D uInk, uRelief, uDry;
       uniform vec2 uInkSize, uReliefSize;
       uniform vec3 cInk, cRim, cLine, cSpark;
-      uniform float uHeight, uUnit, uTime;
+      uniform float uHeight, uUnit, uTime, uStrength;
       const float LINES = 4.5; // contour lines per step of relief
       ${NOISE}
       ${BICUBIC}
@@ -52,14 +52,15 @@ export function createSurface() {
         c = over(c, cRim, rim * 0.92);
         c = over(c, cInk, body);
         c = over(c, cSpark, clamp(gloss, 0.0, 1.0) * body * (0.86 + grain * 0.28));
-        gl_FragColor = c;
+        // Behind text the ink fades more than the lines, so words stay easy to read
+        gl_FragColor = c * uStrength * (uStrength < 1.0 ? 1.0 - 0.5 * max(body, rim) : 1.0);
       }
     `,
     uniforms: {
       uInk: { value: null }, uRelief: { value: null }, uDry: { value: null },
       uInkSize: { value: new THREE.Vector2(1, 1) }, uReliefSize: { value: new THREE.Vector2(1, 1) },
       cInk: { value: new THREE.Vector3() }, cRim: { value: new THREE.Vector3() }, cLine: { value: new THREE.Vector3() }, cSpark: { value: new THREE.Vector3() },
-      uDrift: { value: 0 }, uHeight: { value: 1 }, uUnit: { value: 1 }, uTime: { value: 0 },
+      uDrift: { value: 0 }, uHeight: { value: 1 }, uUnit: { value: 1 }, uTime: { value: 0 }, uStrength: { value: 1 },
     },
     depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
   });
