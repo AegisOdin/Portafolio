@@ -1,8 +1,9 @@
 /**
- * The freediver. One skinned body, four ways to draw it, one per layer of a system:
+ * The pilot-diver. One skinned body, four ways to draw it, one per layer of a system:
  * skin (interface), section lines (API), points (data) and nerves (AI).
  */
 import * as THREE from "three";
+import * as Region from "./regions.ts";
 import { NOISE } from "./glsl.ts";
 import { POOL_UV } from "./surface.ts";
 import { POSES, readRest, solvePose, type PoseName } from "./poses.ts";
@@ -22,26 +23,28 @@ const SKINNING = /* glsl */ `
 const BODY_VERTEX = /* glsl */ `
   ${SKINNING}
   ${NOISE}
-  attribute float _region;
+  attribute vec3 _region;
+  varying vec2 vPanel;
   uniform float uTime;
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
-  varying float vRegion;
+  flat varying int vRegion;
   void main() {
     // The suit is wet: a thin film creeps along it
+    vRegion = int(_region.x); vPanel = _region.yz / 255.0;
     vec3 rest = position;
     float film = noise(rest.xy * 13.0 + vec2(rest.z * 9.0, uTime * 0.35)) - 0.5;
-    if (_region < 1.5) rest += normal * film * 0.007;
+    if (vRegion == ${Region.SUIT} || vRegion == ${Region.HOOD}) rest += normal * film * 0.005;
     mat4 m = skinMatrix();
     vec4 body = m * vec4(rest, 1.0), view = modelViewMatrix * body;
     vNormal = normalMatrix * (mat3(m) * normal);
-    vRest = position; vRestNormal = normal; vView = view.xyz; vBody = body.xyz; vRegion = _region;
+    vRest = position; vRestNormal = normal; vView = view.xyz; vBody = body.xyz;
     gl_Position = projectionMatrix * view;
   }
 `;
 
 const COMMON = /* glsl */ `
   precision highp float;
-  uniform vec3 cShade, cLight, cSpark, cRim, cLine;
+  uniform vec3 cShade, cLight, cSpark, cLine;
   uniform sampler2D uInk;
   uniform vec2 uView;
   uniform float uTime, uUnit, uFade;
@@ -53,16 +56,22 @@ const COMMON = /* glsl */ `
 
 const SKIN_FRAGMENT = /* glsl */ `
   ${COMMON}
+  uniform vec3 cPaper, cCobalt, cLime;
+  varying vec2 vPanel;
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
-  varying float vRegion;
+  flat varying int vRegion;
   float box(vec2 p, vec2 c, vec2 s, float soft) { vec2 d = abs(p - c) - s; return 1.0 - smoothstep(0.0, soft, max(d.x, d.y)); }
+  float stripe(float d, float radius) {
+    float aa = max(0.45, 0.55 * fwidth(d));
+    return 1.0 - smoothstep(radius - aa, radius + aa, abs(d));
+  }
   void main() {
     vec3 n = normalize(vNormal), v = normalize(-vView);
     // Ripples of the film running over the suit
     vec2 q = vRest.xy * 26.0 + vec2(vRest.z * 17.0, uTime * 0.5);
     float e = 0.35, r0 = noise(q);
     vec3 ripple = vec3(noise(q + vec2(e, 0.0)) - r0, noise(q + vec2(0.0, e)) - r0, 0.0) / e;
-    float soft = vRegion < 1.5 ? 1.0 : 0.25;
+    float soft = vRegion == ${Region.SUIT} ? 1.0 : 0.04;
     n = normalize(n + ripple * 0.2 * soft);
 
     vec3 l = normalize(vec3(-0.55, 0.72, 0.46)), r = reflect(-v, n);
@@ -75,31 +84,133 @@ const SKIN_FRAGMENT = /* glsl */ `
     float seam = 1.0 - smoothstep(0.012, 0.05, abs(vRestNormal.z - 0.05));
     float tone = 0.62 * pow(key, 1.7) + 0.5 * kick * kick + studio * (0.35 + 0.9 * fresnel);
     float spark = studio * 0.95 + 0.35 * fresnel * key;
-    if (vRegion < 0.5) tone -= seam * 0.5;
+    if (vRegion == ${Region.SUIT}) tone -= seam * 0.5;
 
     // Ink that runs over the body swallows the light
     float ink = texture2D(uInk, pool(gl_FragCoord.xy / uView)).r;
     tone *= 1.0 - 0.45 * smoothstep(0.35, 1.0, ink) * soft;
 
     // The outline is dark on the page and catches light over the ink, so the silhouette never gets lost
-    float outline = smoothstep(0.62, 0.86, 1.0 - facing), over = smoothstep(0.2, 0.55, ink) * uSwap.x + uSwap.y;
-    tone = mix(tone, over, outline * 0.85);
+    float over = smoothstep(0.2, 0.55, ink) * uSwap.x + uSwap.y;
 
-    float g = grain();
-    vec3 color = mix(cShade, cLight, smoothstep(0.3, 0.56, tone + g * 0.34));
-    color = mix(color, cSpark, smoothstep(0.86, 1.0, spark + g * 0.08));
-    if (vRegion > 1.5 && vRegion < 2.5) { // visor: a mirror with the horizon in it
-      float sky = smoothstep(-0.12, 0.02, r.y + 0.06 * sin(r.x * 9.0 + uTime * 0.4));
-      color = mix(cRim, cShade, sky);
-      color = mix(color, cSpark, smoothstep(0.45, 0.6, studio + g * 0.15));
-      color = mix(color, cLight, smoothstep(0.35, 0.75, fresnel + g * 0.2));
-    } else if (vRegion > 4.5) {
-      color = mix(cLight, cSpark, smoothstep(0.5, 0.7, studio + g * 0.2)) * mix(0.55, 1.0, smoothstep(0.1, 0.5, key + kick + g * 0.3));
-    } else if (vRegion > 3.5) { // fins: a printed block near the tip
-      float print = smoothstep(0.52, 0.525, vRest.z) * (1.0 - smoothstep(0.7, 0.705, vRest.z)) + smoothstep(0.735, 0.74, vRest.z);
-      vec3 paint = mix(cShade, cLight, smoothstep(0.02, 0.2, key + kick * 0.7 + 0.12 + g * 0.2));
-      color = mix(color, mix(paint, cSpark, smoothstep(0.7, 0.9, studio)), print * step(0.2, abs(vRestNormal.y)));
+    // Keep the neoprene dark enough for the white webbing and polished fittings to stand out.
+    float g = grain(), lit = key + 0.44 * kick;
+    float sheen = smoothstep(0.78, 1.02, spark + g * 0.08);
+    float edge = smoothstep(0.66, 0.89, 1.0 - facing);
+    vec3 rubber = mix(cShade, cPaper, 0.035 + 0.14 * lit + 0.17 * fresnel + 0.25 * sheen + g * 0.035);
+    vec3 white = mix(cShade, cPaper, 0.56 + 0.22 * lit + 0.21 * smoothstep(0.32, 0.5, lit + g * 0.12) + g * 0.035);
+    vec3 paint = mix(cShade, cLime, 0.77 + 0.23 * lit);
+    vec3 color = mix(cShade, cLight, 0.07 * lit + 0.12 * smoothstep(0.16, 0.53, tone + g * 0.19));
+    color = mix(color, cLight, 0.64 * smoothstep(0.52, 0.74, tone + g * 0.24));
+    color = mix(color, cSpark, sheen);
+    if (vRegion == ${Region.SUIT}) {
+      float wave = sin(vPanel.x * 6.283185), panel = abs(vPanel.y - 0.5);
+      float width = max(0.0, wave) * 0.159 + max(0.0, -wave) * 0.124;
+      float tape = 1.0 - smoothstep(width - 0.01, width + 0.01, panel);
+      float seamLine = 1.0 - smoothstep(0.005, 0.015, abs(panel - 0.285));
+      color = mix(color, white, 0.36 * seamLine * smoothstep(0.02, 0.11, vPanel.x));
+      color = mix(color, paint, tape * smoothstep(0.006, 0.024, width));
+    } else if (vRegion == ${Region.HOOD} || vRegion == ${Region.RUBBER}) {
+      color = rubber;
+    } else if (vRegion == ${Region.GLASS}) {
+      // The reflection moves with the head. The white sun strip stays on the visor.
+      vec2 d = abs(vPanel - 0.5);
+      float horizon = r.y + 0.018 * sin(r.x * 9.0 + uTime * 0.4);
+      float sky = smoothstep(-0.08, -0.03, horizon);
+      float band = 1.0 - smoothstep(0.005, 0.04, abs(horizon + 0.045));
+      float lens = 0.14 + 0.64 * sky + 0.4 * band - 0.45 * smoothstep(0.26, 0.53, d.y);
+      color = mix(cShade, cCobalt, clamp(lens + g * 0.045, 0.04, 1.0));
+      color = mix(color, cCobalt, 0.66 * pow(1.0 - facing, 1.5));
+      float glint = box(r.xy + vec2(r.y * 0.22, 0.0), vec2(-0.42, 0.59), vec2(0.06, 0.33), 0.025);
+      glint += 0.65 * box(r.xy, vec2(0.67, 0.26), vec2(0.017, 0.49), 0.025);
+      color = mix(color, cPaper, clamp(0.18 * studio + 0.86 * glint + 0.17 * fresnel, 0.0, 1.0));
+      float mount = smoothstep(0.34, 0.37, d.x - 0.047 * (vPanel.y - 0.5));
+      float border = smoothstep(0.46, 0.49, d.y);
+      color = mix(color, rubber, max(mount, border));
+      float strip = box(vec2(d.x - 0.025 * (vPanel.y - 0.84), vPanel.y), vec2(0.0, 0.844), vec2(0.365, 0.121), 0.006);
+      color = mix(color, white, strip);
+    } else if (vRegion == ${Region.GLOVE}) {
+      float pad = abs(fract((vPanel.x - 0.2) * 3.6) - 0.5);
+      float face = dot(vRestNormal, vec3(sign(vRest.x), 1.0, 0.0) * 0.707);
+      color = mix(rubber, white, smoothstep(0.0, 0.35, face) * (1.0 - smoothstep(0.31, 0.44, pad)) * smoothstep(0.1, 0.65, vPanel.y));
+      color = mix(color, paint, smoothstep(0.88, 0.94, vPanel.x) * smoothstep(0.65, 0.9, vPanel.y));
+      vec3 palm = vec3(abs(vRest.x), vRest.yz) - vec3(0.468, 0.22, 0.194);
+      float along = dot(palm, vec3(0.43, -0.48, 0.76));
+      float grip = along - 0.44 * abs(dot(palm, vec3(0.52, -0.55, -0.65)));
+      float padLine = 1.0 - smoothstep(0.003, 0.004, abs(abs(grip - 0.052) - 0.008));
+      color = mix(color, white, padLine * 0.55 * (1.0 - smoothstep(0.0, 0.25, vPanel.y)));
+    } else if (vRegion == ${Region.FIN_BLADE}) {
+      // The split blades carry the same pinstripe as the helmet.
+      float rail = abs(2.0 * vPanel.y - 1.0);
+      vec3 blade = mix(white, rubber, smoothstep(0.84, 0.91, rail));
+      blade = mix(blade, rubber, 1.0 - smoothstep(0.18, 0.21, rail));
+      blade = mix(blade, paint, 1.0 - smoothstep(0.06, 0.09, rail));
+      color = mix(color, blade, smoothstep(0.32, 0.35, vPanel.x - 0.13 * rail));
+    } else if (vRegion == ${Region.WHITE}) {
+      color = white;
+    } else if (vRegion == ${Region.LIME}) {
+      color = paint;
+    } else if (vRegion == ${Region.SHELL}) {
+      // s follows the circumference from the nose to the back. h follows the sloping lower rim.
+      float s = vPanel.y * 380.0, h = vPanel.x * 280.0 - 140.0;
+      vec3 blue = mix(cShade, cCobalt, 0.64 + 0.36 * lit);
+      float sweep = h - 0.067 * s;
+      float crest = max(52.0, min(83.0 + 0.06 * s, 18.0 + 1.04 * s));
+      color = mix(white, rubber, smoothstep(crest, crest + 1.0, h));
+      color = mix(color, paint, stripe(h - crest + 4.0, 2.5));
+      color = mix(color, paint, stripe(sweep - 56.0, 1.8) * smoothstep(38.0, 50.0, s));
+      // Concentric rings over the crown, with a clean black center.
+      color = mix(color, blue, stripe(h - 118.0, 4.4));
+      color = mix(color, paint, stripe(h - 124.0, 0.9));
+
+      // A block of lime around the temples meets the lower stripes at a swept corner.
+      float flank = smoothstep(112.0, 114.0, s - 0.26 * h);
+      color = mix(color, paint, stripe(sweep + 11.0, 33.0) * flank);
+      color = mix(color, rubber, stripe(sweep - 26.0, 2.3) * flank);
+      float fin = smoothstep(229.0, 230.0, s - h * 0.74);
+      color = mix(color, blue, stripe(sweep + 28.0, 13.0) * fin);
+      color = mix(color, white, stripe(sweep + 13.0, 0.9) * fin);
+
+      // Split color bands and a sharp return around the chin bar.
+      float cut = s - (h + 80.0) * 0.33;
+      float stepDown = clamp((s - 40.0) * 0.79, 0.0, 9.0) * (1.0 - smoothstep(68.0, 78.0, s));
+      color = mix(color, rubber, stripe(h + 80.0 + stepDown, 3.0));
+      color = mix(color, rubber, stripe(h + 100.0, 20.0) * smoothstep(68.0, 69.0, cut));
+      color = mix(color, paint, stripe(h + 87.0, 5.5) * smoothstep(97.0, 98.0, cut));
+      color = mix(color, blue, stripe(h + 61.0, 12.0) * smoothstep(152.0, 153.0, cut));
+      color = mix(color, white, stripe(abs(cut - 175.0) - 7.0, 2.1) * stripe(h + 61.0, 14.0));
+      color = mix(color, rubber, stripe(cut - 81.0, 13.0) * stripe(h + 78.0, 42.0));
+      color = mix(color, paint, stripe(cut - 100.0, 4.5) * stripe(h + 61.0, 31.5));
+      color = mix(color, white, stripe(cut - 95.0, 0.9) * stripe(h + 61.0, 31.5));
+      color = mix(color, blue, stripe(h + 110.0, 8.0) * stripe(cut - 220.0, 46.0));
+
+      // Mesh behind the two inset cooling slots, just below the visor.
+      vec2 p = vec2(s - 38.0, h + 48.0);
+      float vent = length(max(abs(p) - vec2(15.0, 2.5 - 0.09 * p.x), 0.0));
+      vec2 wire = abs(fract(p * 0.52) - 0.5);
+      float weave = mix(smoothstep(0.29, 0.44, max(wire.x, wire.y)), 0.45, smoothstep(0.6, 2.0, fwidth(p.x)));
+      color = mix(color, rubber, 0.36 * stripe(vent - 2.7, 0.55));
+      color = mix(color, mix(cShade, white, 0.07 + 0.27 * weave), 1.0 - smoothstep(1.7, 2.9, vent));
+      color = mix(color, cPaper, sheen * 0.27);
+      color = mix(rubber, color, smoothstep(-123.0, -121.0, h));
+    } else if (vRegion == ${Region.DIAL}) {
+      // Depth gauge, with ticks on the outer bezel and a high-visibility needle.
+      vec2 p = 2.0 * vPanel - 1.0;
+      float rad = length(p), a = atan(p.y, p.x + 0.00001);
+      float ticks = step(0.78, rad) * step(rad, 0.98) * step(0.66, fract(a * 3.82));
+      color = mix(cShade, white, ticks);
+      color = mix(color, cCobalt, step(0.48, rad) * step(rad, 0.68) * smoothstep(-1.6, -1.5, a));
+      float needle = box(vec2(p.x + 0.58 * p.y, p.y), vec2(0.0, 0.26), vec2(0.05, 0.36), 0.02);
+      color = mix(color, paint, max(needle, 1.0 - smoothstep(0.13, 0.16, rad)));
+    } else if (vRegion == ${Region.WEBBING}) {
+      float selvage = abs(vPanel.x - 0.5);
+      color = mix(white, rubber, smoothstep(0.407, 0.456, selvage));
+      color = mix(color, rubber, 0.42 * (1.0 - smoothstep(0.006, 0.03, abs(selvage - 0.346))));
+      float row = abs(vRest.y - 0.385) * 24.0;
+      float stitch = min(abs(row - selvage), abs(row - 0.35));
+      color = mix(color, rubber, 0.52 * step(max(row, selvage), 0.37) * (1.0 - smoothstep(0.008, 0.03, stitch)));
     }
+    color = mix(color, mix(cShade, cLight, over), edge * 0.88);
     gl_FragColor = vec4(color, 1.0);
     if (uFade < 1.0 && noise(vBody.xy * 14.0 + vBody.z * 9.0) + g * 0.2 > uFade * 1.25) discard;
   }
@@ -108,7 +219,7 @@ const SKIN_FRAGMENT = /* glsl */ `
 const LINES_FRAGMENT = /* glsl */ `
   ${COMMON}
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
-  varying float vRegion;
+  flat varying int vRegion;
   void main() {
     // Horizontal sections through the body, like the levels on a map
     float h = (vBody.y + vBody.z * 0.22) * 46.0 - uTime * 0.6, d = abs(fract(h) - 0.5) / max(fwidth(h), 1e-4);
@@ -116,14 +227,14 @@ const LINES_FRAGMENT = /* glsl */ `
     float edge = pow(1.0 - abs(dot(normalize(vNormal), normalize(-vView))), 3.0);
     float a = max(cut, smoothstep(0.55, 0.8, edge + grain() * 0.2)) * (gl_FrontFacing ? 1.0 : 0.35) * uFade;
     if (a < 0.04) discard;
-    gl_FragColor = vec4(mix(cLine, cSpark, step(3.5, vRegion) * step(vRegion, 4.5)) , a);
+    gl_FragColor = vec4(vRegion == ${Region.FIN_BLADE} ? cSpark : cLine, a);
   }
 `;
 
 const GHOST_FRAGMENT = /* glsl */ `
   ${COMMON}
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
-  varying float vRegion;
+  flat varying int vRegion;
   void main() {
     float edge = pow(1.0 - clamp(dot(normalize(vNormal), normalize(-vView)), 0.0, 1.0), 2.2);
     float a = smoothstep(0.1, 0.9, edge + grain() * 0.22) * 0.8 * uFade;
@@ -182,8 +293,8 @@ const NERVE_FRAGMENT = /* glsl */ `
 const MASK_FRAGMENT = /* glsl */ `
   precision highp float;
   uniform float uLeak;
-  varying float vRegion;
-  void main() { gl_FragColor = vec4((vRegion > 2.5 && vRegion < 4.5 ? 1.0 : 0.12) * uLeak, 1.0, 0.0, 1.0); }
+  flat varying int vRegion;
+  void main() { gl_FragColor = vec4((vRegion == ${Region.GLOVE} || vRegion == ${Region.FIN_BLADE} ? 1.0 : 0.12) * uLeak, 1.0, 0.0, 1.0); }
 `;
 
 function seeded(seed: number) {
@@ -299,7 +410,8 @@ export class Diver {
     this.matrices = new THREE.DataTexture(new Float32Array(this.bones.length * 16), 4, this.bones.length, THREE.RGBAFormat, THREE.FloatType);
     this.shared = {
       uBones: { value: this.matrices }, uTime: { value: 0 }, uUnit: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uInk: { value: null }, uSwap: { value: new THREE.Vector2(1, 0) }, uDrift: { value: 0 }, uMargin: { value: 0 },
-      cShade: { value: new THREE.Vector3() }, cLight: { value: new THREE.Vector3() }, cSpark: { value: new THREE.Vector3() }, cRim: { value: new THREE.Vector3() }, cLine: { value: new THREE.Vector3() },
+      cShade: { value: new THREE.Vector3() }, cLight: { value: new THREE.Vector3() }, cSpark: { value: new THREE.Vector3() }, cLine: { value: new THREE.Vector3() },
+      cPaper: { value: null }, cCobalt: { value: null }, cLime: { value: null },
     };
     const material = (layer: number, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) => {
       const m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, toneMapped: false, ...extra });

@@ -76,6 +76,9 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
     const c = new THREE.Color(css).getRGB({ r: 0, g: 0, b: 0 } as THREE.RGB, THREE.SRGBColorSpace);
     return [name, new THREE.Vector3(c.r, c.g, c.b)];
   })) as Record<keyof Tokens, THREE.Vector3>;
+  diver.shared.cPaper.value = rgb.paper;
+  diver.shared.cCobalt.value = rgb.cobalt;
+  diver.shared.cLime.value = rgb.lime;
 
   const triangle = new THREE.BufferGeometry();
   triangle.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -217,7 +220,7 @@ export function createLiquid({ canvas, context, model, tokens, coarse, reduced }
       const top = snap(clamp(panel.y, first, last)), bottom = snap(clamp(panel.y + panel.h, first, last));
       if (right - left < 1 || bottom - top < 1) continue;
       const colors = PALETTES[panel.palette];
-      u.cInk.value = rgb[colors.ink]; u.cRim.value = s.cRim.value = rgb[colors.rim]; u.cLine.value = s.cLine.value = rgb[colors.line];
+      u.cInk.value = rgb[colors.ink]; u.cRim.value = rgb[colors.rim]; u.cLine.value = s.cLine.value = rgb[colors.line];
       u.cSpark.value = s.cSpark.value = rgb[colors.spark]; s.cShade.value = rgb[colors.shade]; s.cLight.value = rgb[colors.light];
       const dark = isDark(colors.base);
       (s.uSwap.value as THREE.Vector2).set(isDark(colors.ink) === dark ? 0 : dark ? -1 : 1, Number(dark));

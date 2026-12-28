@@ -1,14 +1,15 @@
 /**
- * Builds src/assets/diver.glb: the skinned freediver used by the liquid background.
+ * Builds src/assets/diver.glb: the skinned pilot-diver used by the liquid background.
  *
  *   node scripts/gen-diver.ts <makehuman-folder> [output.glb]
  *
  * <makehuman-folder> holds, all in one level, these CC0 files from github.com/makehumancommunity/makehuman:
  *   base.obj, default.mhskel, default_weights.mhw and the macrodetails *.target files listed in SHAPE.
- * MakeHuman gives the anatomy; hood, visor, fins, belt and the smooth suit are made here.
+ * MakeHuman gives the anatomy. The suit, racing helmet and dive equipment are made here.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SUIT, HOOD, GLASS, GLOVE, FIN_BLADE, WHITE, RUBBER, LIME, SHELL, DIAL, WEBBING } from "../src/lib/liquid/regions.ts";
 
 type Vec = [number, number, number];
 const [folder, output = "src/assets/diver.glb"] = process.argv.slice(2);
@@ -182,9 +183,13 @@ for (const v of used) {
 
 // ------------------------------------------------------------------ output mesh
 
-/** Regions drive the shading: 0 suit, 1 hood, 2 visor, 3 glove, 4 fin, 5 belt. */
-const pos: Vec[] = [], skin: Array<Map<number, number>> = [], region: number[] = [], index: number[] = [];
-const emit = (p: Vec, w: Map<number, number>, r: number) => { pos.push(p); skin.push(w); region.push(r); return pos.length - 1; };
+/** _REGION packs the material and two local print coordinates into the existing four-byte stride. */
+type UV = [number, number];
+const pos: Vec[] = [], skin: Array<Map<number, number>> = [], regions: number[] = [], index: number[] = [];
+const emit = (p: Vec, w: Map<number, number>, r: number, [u, v]: UV = [0, 0]) => {
+  pos.push(p); skin.push(w); regions.push(r, Math.round(clamp(u) * 255), Math.round(clamp(v) * 255), 0);
+  return pos.length - 1;
+};
 const only = (...pairs: Array<[number, number]>) => new Map(pairs);
 
 const toe = new Map(["L", "R"].map((s) => [s, jointAt(rig.bones[`toe2-3.${s}`]?.tail ?? rig.bones[`toe1-2.${s}`].tail)]));
@@ -192,12 +197,35 @@ const isToe = (v: number) => {
   const side = points[v][0] > 0 ? "L" : "R", foot = bones[boneIndex.get(`foot.${side}`)!].at;
   return share(v, /foot/) > 0.6 && points[v][2] > foot[2] + 0.075;
 };
+// Longitudinal suit panels and articulated glove pads follow the resting bones, so the print bends with them.
+function suitPrint(v: number): UV {
+  const point = points[v], side = point[0] > 0 ? "L" : "R", s = side === "L" ? 1 : -1;
+  const joint = (name: string) => bones[boneIndex.get(`${name}.${side}`)!].at;
+  const finger = [...influence[v]].find(([b, w]) => w > 0.1 && bones[b].name.startsWith("finger"));
+  if (finger) {
+    const name = bones[finger[0]].name.slice(0, 7), start = joint(`${name}-1`), axis = sub(joint(`${name}-3`), start);
+    return [0.2 + 0.55 * dot(sub(point, start), axis) / dot(axis, axis), share(v, /finger/)];
+  }
+  if (share(v, /wrist/) > 0.5) return [0, 0];
+  const arm = share(v, /upperarm|lowerarm/) > 0.25;
+  if (!arm && share(v, /upperleg|lowerleg/) < 0.35) return [0, 0];
+  const upper = joint(arm ? "upperarm01" : "upperleg01"), hinge = joint(arm ? "lowerarm01" : "lowerleg01");
+  const lower = joint(arm ? "wrist" : "foot"), second = point[1] < hinge[1];
+  const blend = smooth(hinge[1] + 0.05, hinge[1] - 0.05, point[1]);
+  const a = norm(sub(hinge, upper)), b = norm(sub(lower, hinge));
+  const axis = norm(add(a, sub(b, a), blend)), offset = sub(point, hinge);
+  const radial = norm(add(offset, axis, -dot(offset, axis))), outside = norm([s, -s * axis[0] / axis[1], 0]);
+  const t = 0.5 + 0.5 * dot(offset, axis) / Math.hypot(...sub(second ? lower : upper, hinge));
+  const stripe = norm(add(outside, cross(axis, outside), s * (0.45 + 0.34 * Math.sin(t * 8))));
+  return [dot(radial, stripe) > 0 ? t : 0, 0.5 + 0.5 * dot(radial, cross(axis, stripe)) * s];
+}
+
 const remap = new Map<number, number>();
 const bodyVertex = (v: number) => {
   let i = remap.get(v);
   if (i === undefined) {
-    const r = share(v, /finger|wrist/) > 0.5 ? 3 : 0;
-    i = emit(points[v], influence[v], r);
+    const r = share(v, /finger|wrist/) > 0.5 ? GLOVE : SUIT;
+    i = emit(points[v], influence[v], r, suitPrint(v));
     remap.set(v, i);
   }
   return i;
@@ -209,9 +237,9 @@ for (const f of faces) {
 }
 
 /** Grid of rows x columns; closes around when `wrap` is set. */
-function loft(rows: number, cols: number, wrap: boolean, at: (i: number, j: number) => { p: Vec; w: Map<number, number>; r: number }, flip = false) {
+function loft(rows: number, cols: number, wrap: boolean, at: (i: number, j: number) => { p: Vec; w: Map<number, number>; r: number; uv?: UV }, flip = false) {
   const base = pos.length, n = wrap ? cols : cols + 1;
-  for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) { const { p, w, r } = at(i / rows, j / cols); emit(p, w, r); }
+  for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) { const { p, w, r, uv } = at(i / rows, j / cols); emit(p, w, r, uv); }
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
     const a = base + i * n + j, b = base + i * n + ((j + 1) % n), c = a + n, d = b + n;
     if (flip) index.push(a, b, c, b, d, c); else index.push(a, c, b, b, c, d);
@@ -221,10 +249,10 @@ function loft(rows: number, cols: number, wrap: boolean, at: (i: number, j: numb
 // Hood
 {
   const head = boneIndex.get("head")!, neck = boneIndex.get("neck01")!;
-  loft(44, 64, true, (u, v) => {
+  loft(20, 32, true, (u, v) => {
     const a = v * Math.PI * 2, b = (u - 0.5) * Math.PI * 0.998, p = onHood([Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)]);
     const low = smooth(headJoint[1] + 0.03, headJoint[1] - 0.05, p[1]) * 0.35;
-    return { p, w: only([head, 1 - low], [neck, low]), r: 1 };
+    return { p, w: only([head, 1 - low], [neck, low]), r: HOOD };
   }, true);
 }
 
@@ -273,26 +301,174 @@ for (const s of ["L", "R"] as const) {
     let p = add(add(heel, flat, d + notch), [0, 1, 0], (low + high) / 2 + sy * thick * rail * close);
     p = add(p, side, ((profile(at, 2) + profile(at, 3)) / 2) * (1 - blade) + sx * half * mix(0.45, 1, close));
     const f1 = smooth(length * 0.72, length + FIN * 0.17, d), f2 = smooth(length + FIN * 0.17, length + FIN * 0.5, d), f3 = smooth(length + FIN * 0.5, length + FIN * 0.84, d);
-    return { p, w: only([foot, 1 - f1], [fins[0], f1 - f2], [fins[1], f2 - f3], [fins[2], f3]), r: 4 };
+    return { p, w: only([foot, 1 - f1], [fins[0], f1 - f2], [fins[1], f2 - f3], [fins[2], f3]), r: FIN_BLADE, uv: [u, (sx + 1) / 2] };
   }, true);
 }
 
-// Visor: a curved panel that sits just off the hood
-{
-  const head = boneIndex.get("head")!;
-  const cell = (u: number, v: number, lift: number): Vec => {
-    const a = (u - 0.5) * 2, b = (v - 0.5) * 2, k = 1 / Math.max(1e-6, (Math.abs(a) ** 4 + Math.abs(b) ** 4) ** 0.25 / Math.max(Math.abs(a), Math.abs(b), 1e-6));
-    const yaw = a * k * 1.12, pitch = b * k * (0.36 - 0.05 * a * a) + 0.03;
-    const dir: Vec = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
-    return onHood(dir, lift);
-  };
-  const lens = (e: number) => mix(-0.004, 0.0125, smooth(0, 0.1, e));
-  loft(22, 44, false, (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v) * 2; return { p: cell(v, u, lens(e)), w: only([head, 1]), r: e < 0.13 ? 5 : 2 }; }, true);
+// --------------------------------------------------------------- racing helmet
+
+// Hardware dimensions are in millimeters. Keep every rigid part on its mounting bone.
+const mm = (x: number, y: number, z: number): Vec => [x / 1000, y / 1000, z / 1000];
+const chest = boneIndex.get("spine01")!;
+const helmet = only([boneIndex.get("head")!, 1]), vest = only([chest, 1]);
+const forward: Vec = [0, 0, 1], vertical: Vec = [0, 1, 0];
+const signedPow = (x: number, power: number) => Math.sign(x) * Math.abs(x) ** power;
+
+/** Turn a profile of [depth, radius] pairs around an axis. The front cap carries the face print. */
+function lathe(at: Vec, axis: Vec, profile: [number, number][], w: Map<number, number>, r: number, sides = 24) {
+  const z = norm(axis), x = norm(cross(Math.abs(z[1]) > 0.95 ? forward : vertical, z)), y = cross(z, x);
+  const base = pos.length, last = profile.length - 1, size = profile[last][1];
+  loft(last, sides, true, (u, v) => {
+    const [d, radius] = profile[Math.round(u * last)], a = v * Math.PI * 2, dx = radius * Math.cos(a), dy = radius * Math.sin(a);
+    const p = add(add(add(at, z, d / 1000), x, dx / 1000), y, dy / 1000);
+    return { p, w, r, uv: [0.5 + dx / (2 * size), 0.5 + dy / (2 * size)] };
+  }, true);
+  for (const row of [0, last]) {
+    const center = emit(add(at, z, profile[row][0] / 1000), w, r, [0.5, 0.5]), start = base + row * sides;
+    for (let j = 0; j < sides; j++) {
+      const a = start + j, b = start + (j + 1) % sides;
+      index.push(center, row ? a : b, row ? b : a);
+    }
+  }
+}
+
+/** Flattened, rounded cross section for webbing, its keepers and the release tabs. */
+function strap(path: Vec[], across: Vec, width: number, thickness: number, w: Map<number, number> | ((p: Vec) => Map<number, number>), r: number) {
+  const last = path.length - 1;
+  loft(last + 2, 12, true, (u, v) => {
+    const i = clamp(Math.round(u * (last + 2)) - 1, 0, last), center = path[i];
+    const along = norm(sub(path[Math.min(last, i + 1)], path[Math.max(0, i - 1)]));
+    const normal = norm(cross(along, across)), side = cross(normal, along);
+    const scale = (u === 0 || u === 1) ? 0.0001 : 0.0005, a = 2 * Math.PI * v;
+    const x = signedPow(Math.cos(a), 0.28), y = signedPow(Math.sin(a), 0.28);
+    const p = add(add(center, side, width * x * scale), normal, thickness * y * scale);
+    return { p, w: typeof w === "function" ? w(center) : w, r, uv: [(x + 1) / 2, i / last] };
+  }, true);
+}
+
+const onHead = (x: number, y: number, z: number) => add(skull, mm(x, y, z));
+// From the underside of the chin bar to the crown, in mm: height, half width, front and rear depth.
+const shell = [
+  [-131, 33, 40, 44], [-131, 93, 129, 101], [-130, 100, 143, 113], [-128, 102, 146, 115],
+  [-123, 103, 147, 116], [-120, 104, 147, 117], [-116, 104, 148, 118], [-106, 105, 151, 121],
+  [-88, 107, 154, 127], [-69, 109, 156, 132], [-54, 111, 154, 135], [-43, 112, 151, 137],
+  [-38, 112, 146, 138], [-31, 113, 140, 139], [-12, 114, 136, 141], [14, 114, 135, 143],
+  [36, 112, 133, 144], [47, 110, 129, 144], [56, 107, 124, 142], [63, 104, 120, 138],
+  [72, 100, 115, 127], [82, 94, 106, 113], [92, 87, 96, 102], [104, 77, 82, 89],
+  [115, 65, 68, 75], [124, 51, 52, 59], [130, 37, 36, 44], [134, 20, 19, 24], [135, 0.1, 0.1, 0.1],
+];
+loft(shell.length - 1, 80, true, (u, v) => {
+  const [h, width, front, rear] = shell[Math.round(u * (shell.length - 1))], a = v * Math.PI * 2;
+  const c = Math.cos(a), jaw = 1 - smooth(-128, -17, h);
+  const x = width * Math.sin(a) * (1 + 0.16 * jaw * Math.max(0, c) ** 2);
+  const y = h + 24 * (1 - c) * jaw, z = c * (c > 0 ? front : rear);
+  // Print coordinates follow the raised skirt and mirror the graphics across the centerline.
+  return { p: onHead(x, y, z), w: helmet, r: SHELL, uv: [(h + 140) / 280, 2 * Math.min(v, 1 - v)] };
+}, true);
+
+// A thin gasket seats the shield against the shell, sweeping up to the side pivots.
+const shield = (a: number, y: number, lift = 0) => onHead(
+  (119 + lift - 0.002 * y * y) * Math.sin(a), y, (154 + lift - 0.0035 * (y + 14) ** 2) * Math.cos(a),
+);
+for (const glass of [false, true]) {
+  loft(16, 56, false, (u, v) => {
+    const x = v * 2 - 1, t = u * 2 - 1, end = x ** 6;
+    const a = x * (glass ? 1.72 : 1.76) * (1 - 0.048 * t ** 6);
+    const y = mix(-39 + 34 * end, 39 - 5 * x * x, u) + (glass ? 0 : 4 * t);
+    const edge = Math.max(Math.abs(t), Math.abs(x));
+    const p = shield(a, y, glass ? -2 * smooth(0.93, 1, edge) : -3 - 20 * smooth(0.94, 1, edge));
+    return { p, w: helmet, r: glass ? GLASS : RUBBER, uv: [v, u] };
+  }, true);
+}
+
+for (const s of [-1, 1]) {
+  // Visor pivots, tear-off posts and a lower latch just under the edge of the shield.
+  const pivot = shield(s * 1.55, 16), side: Vec = [s, 0, 0];
+  lathe(pivot, side, [[-7, 14], [2, 14], [4, 12]], helmet, RUBBER);
+  lathe(pivot, side, [[3, 9], [5, 9], [6, 8]], helmet, WHITE);
+  lathe(pivot, side, [[5, 4], [6.5, 4]], helmet, RUBBER, 6);
+  const stud = shield(1.35 * s, -6), out: Vec = [s, 0, 0.23];
+  lathe(stud, out, [[-4, 7], [2, 7], [3, 5]], helmet, RUBBER, 16);
+  lathe(stud, out, [[2, 3], [5, 3], [6, 4]], helmet, WHITE, 16);
+  const latch = shield(s * 1.06, -36), axis: Vec = [s, -0.05, 0.49];
+  strap([shield(s * 1.1, -38, 0), shield(s * 1.2, -32, 1)], vertical, 15, 7, helmet, WHITE);
+  lathe(latch, axis, [[-8, 12], [1, 13], [4, 11]], helmet, RUBBER);
+  lathe(latch, axis, [[3, 9], [6, 9], [7, 7]], helmet, LIME);
+  // Rear tether anchors.
+  const anchor = onHead(95 * s, -56, -65), normal: Vec = [s, -0.15, -0.5];
+  lathe(anchor, normal, [[-6, 12], [3, 12], [5, 10]], helmet, RUBBER, 16);
+  lathe(anchor, normal, [[4, 6], [7, 6], [8, 9], [11, 9]], helmet, WHITE, 16);
+  lathe(anchor, normal, [[10, 3], [11.5, 3]], helmet, RUBBER, 6);
+}
+
+// ---------------------------------------------------------- air supply and harness
+
+const across: Vec = [1, 0, 0], waist = boneIndex.get("spine05")!, middleBack = boneIndex.get("spine02")!;
+const belt = only([boneIndex.get("root")!, 0.5], [waist, 0.5]);
+const harness = ([x, y, z]: Vec) => {
+  if (y > 0.51) {
+    const side = x > 0 ? "L" : "R", lift = smooth(0.51, 0.58, y) * smooth(-0.09, -0.03, z);
+    return only([chest, 1 - 0.46 * lift], [boneIndex.get(`clavicle.${side}`)!, 0.3 * lift], [boneIndex.get(`upperarm01.${side}`)!, 0.16 * lift]);
+  }
+  const high = smooth(0.31, 0.45, y), low = smooth(0.29, 0.1, y);
+  return only([chest, high], [middleBack, 1 - high - low], [waist, low]);
+};
+for (const s of [-1, 1]) {
+  const side = (x: number, y: number, z: number) => mm(s * x, y, z);
+  // The upper loop goes over the shoulder and carries a compact cylinder.
+  const tank = side(71, 361, -136);
+  lathe(tank, vertical, [[-187, 39], [-179, 54], [-163, 61], [154, 61], [175, 56], [190, 43], [198, 24]], vest, WHITE);
+  lathe(tank, vertical, [[-191, 47], [-185, 58], [-175, 62], [-156, 62]], vest, RUBBER);
+  for (const y of [-104, 99]) lathe(tank, vertical, [[y - 16, 63], [y + 16, 63]], vest, RUBBER);
+  lathe(tank, vertical, [[196, 26], [209, 26], [214, 17], [237, 17]], vest, RUBBER, 16);
+  lathe(tank, vertical, [[213, 19], [219, 19]], vest, LIME, 16);
+
+  strap([side(73, 88, 113), side(86, 160, 135), side(110, 265, 115), side(115, 344, 124),
+    side(99, 410, 149), side(89, 475, 145), side(94, 530, 115), side(96, 569, 76), side(97, 593, 51),
+    side(98, 609, 26), side(98, 617, 0), side(97, 611, -30), side(96, 596, -54), side(95, 568, -71), side(82, 510, -99)],
+    across, 40, 16, harness, WEBBING);
+  // Shoulder sliders and waist keepers
+  strap([side(93, 519, 125), side(96, 546, 101)], across, 52, 24, harness, RUBBER);
+  strap([side(95, 534, 128), side(96, 545, 118)], across, 38, 10, harness, WHITE);
+  strap([side(76, 73, 132), side(76, 117, 132)], across, 46, 19, belt, RUBBER);
+  strap([side(76, 82, 143), side(76, 108, 143)], across, 31, 7, belt, WHITE);
+}
+lathe(mm(0, 587, -136), across, [[-73, 9], [73, 9]], vest, RUBBER, 12);
+strap([mm(0, 218, -85), mm(0, 509, -85)], across, 182, 32, vest, RUBBER);
+strap([mm(-99, 470, 144), mm(-60, 470, 154), mm(0, 470, 157), mm(60, 470, 154), mm(99, 470, 144)], vertical, 35, 14, vest, WHITE);
+function buckle(y: number, z: number, w: Map<number, number>) {
+  strap([mm(-42, y, z), mm(42, y, z)], vertical, 51, 19, w, RUBBER);
+  for (const s of [-1, 1]) strap([mm(21 * s, y, z + 9), mm(34 * s, y, z + 9)], vertical, 49, 11, w, WHITE);
+  strap([mm(-22, y, z + 13), mm(22, y, z + 13)], vertical, 26, 11, w, LIME);
+  strap([mm(-5, y, z + 19), mm(5, y, z + 19)], vertical, 20, 4, w, RUBBER);
+}
+buckle(470, 162, vest);
+buckle(94, 141, belt);
+
+// Sealed cuffs and boot collars. The reaching hand carries the depth gauge.
+for (const side of ["L", "R"]) {
+  const shin = boneIndex.get(`lowerleg01.${side}`)!, foot = bones[boneIndex.get(`foot.${side}`)!].at;
+  const ankle = add(foot, mm(side === "L" ? 7 : -7, 0, 5)), down = sub(foot, bones[shin].at), boot = only([shin, 1]);
+  lathe(ankle, down, [[-69, 33], [-62, 42], [-18, 45], [-11, 40]], boot, RUBBER, 18);
+  lathe(ankle, down, [[-55, 44], [-28, 46]], boot, WHITE, 18);
+  lathe(ankle, down, [[-25, 46], [-19, 46]], boot, LIME, 18);
+
+  const forearm = boneIndex.get(`lowerarm02.${side}`)!, wrist = bones[boneIndex.get(`wrist.${side}`)!].at;
+  const axis = norm(sub(wrist, bones[forearm].at)), cuff = only([forearm, 1]);
+  lathe(wrist, axis, [[-74, 30], [-68, 37], [-9, 33], [5, 32], [13, 24]], cuff, RUBBER);
+  lathe(wrist, axis, [[-62, 36], [-60, 38], [-20, 35], [-18, 33]], cuff, WHITE);
+  lathe(wrist, axis, [[-13, 35], [-7, 34]], cuff, LIME);
+  if (side === "L") {
+    const up = norm(cross(axis, forward)), mount = add(add(wrist, axis, -0.041), up, 0.033);
+    lathe(mount, up, [[-12, 31], [1, 34], [9, 33], [12, 30]], cuff, RUBBER);
+    lathe(mount, up, [[10, 30], [15, 30], [17, 28]], cuff, LIME);
+    lathe(mount, up, [[17, 26], [18, 25]], cuff, DIAL, 32);
+  }
 }
 
 // Weight belt, measured on the suit itself
 {
-  const root = boneIndex.get("root")!, spine = boneIndex.get("spine05")!, y0 = bones[spine].at[1] + 0.015;
+  const y0 = bones[waist].at[1] + 0.015;
   const near = used.filter((v) => Math.abs(points[v][1] - y0) < 0.03 && share(v, /spine|root|upperleg/) > 0.8);
   const reach = (a: number, y: number) => {
     let best = 0, total = 0;
@@ -307,13 +483,16 @@ for (const s of ["L", "R"] as const) {
     const a = v * Math.PI * 2, y = y0 + (u - 0.5) * 0.04, edge = Math.min(u, 1 - u) * 2;
     const weight = [2.2, 3, -3, -2.2].some((c) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < 0.24) ? 1 : 0;
     const r = reach(a, y) + mix(-0.004, 0.006 + weight * 0.014, smooth(0, 0.35, edge));
-    return { p: [Math.sin(a) * r, y + (u - 0.5) * weight * 0.018, Math.cos(a) * r], w: only([root, 0.5], [spine, 0.5]), r: 5 };
+    return { p: [Math.sin(a) * r, y + (u - 0.5) * weight * 0.018, Math.cos(a) * r], w: belt, r: WHITE };
   }, true);
 }
 
 // ------------------------------------------------------------------------- GLB
 
 const count = pos.length;
+if (regions.length !== count * 4 || !regions.every(Number.isInteger) || !pos.every((p) => p.every(Number.isFinite))) {
+  throw new Error("Invalid diver position or material coordinates");
+}
 const lo: Vec = [Infinity, Infinity, Infinity], hi: Vec = [-Infinity, -Infinity, -Infinity];
 for (const p of pos) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
 const normals = new Float64Array(count * 3);
@@ -322,12 +501,12 @@ for (let i = 0; i < index.length; i += 3) {
   for (const v of [a, b, c]) for (let k = 0; k < 3; k++) normals[v * 3 + k] += n[k];
 }
 const position = new Float32Array(pos.flat());
-const normal = new Int8Array(count * 4), joints = new Uint8Array(count * 4), weights = new Uint8Array(count * 4), regions = new Uint8Array(count * 4);
+const normal = new Int8Array(count * 4), joints = new Uint8Array(count * 4), weights = new Uint8Array(count * 4);
 for (let v = 0; v < count; v++) {
   norm([normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]]).forEach((n, k) => { normal[v * 4 + k] = Math.round(n * 127); });
-  regions[v * 4] = region[v];
   const list = [...skin[v]].filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const total = list.reduce((sum, [, w]) => sum + w, 0) || 1;
+  const total = list.reduce((sum, [, w]) => sum + w, 0);
+  if (!total || list.some(([b]) => !bones[b])) throw new Error(`Missing skin weights at vertex ${v}`);
   let left = 255;
   list.forEach(([b, w], k) => { const q = Math.min(left, Math.round((w / total) * 255)); joints[v * 4 + k] = b; weights[v * 4 + k] = q; left -= q; });
   weights[v * 4] += left;
@@ -354,7 +533,7 @@ const accessors = [
   { bufferView: view(normal, quantized), componentType: 5120, normalized: true, count, type: "VEC3" },
   { bufferView: view(joints, quantized), componentType: 5121, count, type: "VEC4" },
   { bufferView: view(weights, quantized), componentType: 5121, normalized: true, count, type: "VEC4" },
-  { bufferView: view(regions, quantized), componentType: 5121, count, type: "SCALAR" },
+  { bufferView: view(new Uint8Array(regions), quantized), componentType: 5121, count, type: "VEC3" },
   { bufferView: view(new Uint16Array(index), { target: 34963 }), componentType: 5123, count: index.length, type: "SCALAR" },
   { bufferView: view(inverse), componentType: 5126, count: bones.length, type: "MAT4" },
 ];

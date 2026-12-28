@@ -100,7 +100,7 @@ export const i18n: Record<Lang, Record<string, string>> = {
     "contact.cvMeta": "PDF en español, 69 KB",
 
     "footer.credit":
-      "La dirección visual es un homenaje al «graphic realism» de Marathon, de Bungie: color como declaración, pocos materiales y diseño gráfico en cada superficie. Los textos, los gráficos, el juego y el equipo del apneísta son originales; su anatomía parte de MakeHuman (CC0). Este sitio no tiene relación con Bungie.",
+      "La dirección visual es un homenaje al «graphic realism» de Marathon, de Bungie: color como declaración, pocos materiales y diseño gráfico en cada superficie. Los textos, los gráficos, el juego y el equipo del buzo son originales. La anatomía del personaje parte de MakeHuman (CC0). Este sitio no tiene relación con Bungie.",
     "footer.built": "Hecho con Astro, three.js y Tailwind",
   },
   en: {
@@ -197,7 +197,7 @@ export const i18n: Record<Lang, Record<string, string>> = {
     "contact.cvMeta": "PDF in Spanish, 69 KB",
 
     "footer.credit":
-      "The visual direction is a tribute to the “graphic realism” of Bungie’s Marathon: color as a statement, few materials and graphic design on every surface. The copy, graphics, game and the freediver’s gear are original; the anatomy comes from MakeHuman (CC0). This site is not affiliated with Bungie.",
+      "The visual direction is a tribute to the “graphic realism” of Bungie’s Marathon: color as a statement, few materials and graphic design on every surface. The copy, graphics, game and the diver’s gear are original. The character’s anatomy comes from MakeHuman (CC0). This site is not affiliated with Bungie.",
     "footer.built": "Built with Astro, three.js and Tailwind",
   },
 };
