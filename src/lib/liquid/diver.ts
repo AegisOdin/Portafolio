@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import * as Region from "./regions.ts";
 import { NOISE } from "./glsl.ts";
+import { PRINTS } from "./palettes.ts";
 import { POOL_UV } from "./surface.ts";
 import { POSES, readRest, solvePose, type PoseName } from "./poses.ts";
 
@@ -56,15 +57,48 @@ const COMMON = /* glsl */ `
 
 const SKIN_FRAGMENT = /* glsl */ `
   ${COMMON}
-  uniform vec3 cPaper, cCobalt, cLime;
+  uniform vec3 cShell, cField, cTrim, cVisor, cGear;
+  uniform vec3 uSkull; // center of the helmet in the rest pose
+  uniform int uPrint;
   varying vec2 vPanel;
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
   flat varying int vRegion;
   float box(vec2 p, vec2 c, vec2 s, float soft) { vec2 d = abs(p - c) - s; return 1.0 - smoothstep(0.0, soft, max(d.x, d.y)); }
-  float stripe(float d, float radius) {
-    float aa = max(0.45, 0.55 * fwidth(d));
-    return 1.0 - smoothstep(radius - aa, radius + aa, abs(d));
+  /** 1 where d is positive, with an edge one pixel wide at any size. */
+  float cover(float d) { float aa = max(0.7 * fwidth(d), 1e-4); return smoothstep(-aa, aa, d); }
+  float stripe(float d, float radius) { return cover(radius - abs(d)); }
+  float either(float a, float b) { return a + b - 2.0 * a * b; }
+
+  /** Helmet print: field in x, thin lines in y. p is in millimeters from the center: side, up, front. */
+  vec2 livery(vec3 p) {
+    vec2 ink;
+    float turn = atan(p.x, p.z); // around the shell, from the nose
+    if (uPrint == ${PRINTS.indexOf("split")}) {
+      // The N and the O of the logo: a slanted cut across the face and a disc that trade colors where they meet
+      float cut = dot(p, vec3(-0.82, 0.5, -0.15)) + 48.0, disc = 40.0 - length(p - vec3(-20.0, -86.0, 146.0));
+      ink = vec2(either(cover(cut), cover(disc)), stripe(cut + 14.0, 3.5) * cover(-disc - 7.0));
+    } else if (uPrint == ${PRINTS.indexOf("rings")}) {
+      // Waves leave the ears, spaced and weighted like the contour lines of the water
+      float d = length(vec3(abs(p.x), p.yz) - vec3(112.0, 16.0, 3.0)) - 52.0, n = floor(d / 17.0 + 0.5);
+      float heavy = mod(n, 4.0) < 0.5 ? 6.0 : 2.0;
+      ink = vec2(stripe(d - n * 17.0, heavy) * cover(d + 8.0), 0.0);
+    } else if (uPrint == ${PRINTS.indexOf("petals")}) {
+      // A flower opens from the crown, and its ripples grow thinner towards the chin
+      float d = atan(length(p.xz), p.y + 20.0) * 130.0 * (1.0 + 0.17 * cos(turn * 5.0)) - 62.0, n = floor(d / 30.0 + 0.5);
+      ink = vec2(max(cover(-d), stripe(d - n * 30.0, 10.5 - 2.0 * n) * step(0.5, n)), stripe(d - 15.0, 2.0));
+    } else if (uPrint == ${PRINTS.indexOf("pixels")}) {
+      // Pixels: crowded at the chin, a few strays at the crown
+      vec2 id = floor(vec2(turn * 121.0 + 420.0, p.y + 140.0) / 20.0);
+      float solid = 0.66 - 0.055 * id.y, pick = hash(id + 11.0);
+      ink = vec2(step(pick, solid), step(solid, pick) * step(pick, solid + 0.09));
+    } else {
+      // Depth marks: heavy at the bottom, gone at the crown
+      float level = (p.y + 131.0) / 22.0, weight = mix(0.44, 0.04, clamp(floor(level) / 11.0, 0.0, 1.0));
+      ink = vec2(cover((weight - abs(fract(level) - 0.5)) * 22.0), 0.0);
+    }
+    return ink;
   }
+
   void main() {
     vec3 n = normalize(vNormal), v = normalize(-vView);
     // Ripples of the film running over the suit
@@ -92,123 +126,75 @@ const SKIN_FRAGMENT = /* glsl */ `
 
     // The outline is dark on the page and catches light over the ink, so the silhouette never gets lost
     float over = smoothstep(0.2, 0.55, ink) * uSwap.x + uSwap.y;
+    float g = grain(), edge = smoothstep(0.7, 0.86, 1.0 - facing + g * 0.12);
 
-    // Keep the neoprene dark enough for the white webbing and polished fittings to stand out.
-    float g = grain(), lit = key + 0.44 * kick;
+    // Printed like the liquid: flat colors, and shadows made of grain instead of greys
     float sheen = smoothstep(0.78, 1.02, spark + g * 0.08);
-    float edge = smoothstep(0.66, 0.89, 1.0 - facing);
-    vec3 rubber = mix(cShade, cPaper, 0.035 + 0.14 * lit + 0.17 * fresnel + 0.25 * sheen + g * 0.035);
-    vec3 white = mix(cShade, cPaper, 0.56 + 0.22 * lit + 0.21 * smoothstep(0.32, 0.5, lit + g * 0.12) + g * 0.035);
-    vec3 paint = mix(cShade, cLime, 0.77 + 0.23 * lit);
-    vec3 color = mix(cShade, cLight, 0.07 * lit + 0.12 * smoothstep(0.16, 0.53, tone + g * 0.19));
-    color = mix(color, cLight, 0.64 * smoothstep(0.52, 0.74, tone + g * 0.24));
+    float day = 0.16 + 0.84 * smoothstep(-0.02, 0.34, key + 0.44 * kick + 0.16 * facing + g * 0.42);
+    vec3 shell = mix(cShade, cShell, day), field = mix(cShade, cField, day), trim = mix(cShade, cTrim, day), gear = mix(cShade, cGear, day);
+    vec3 rubber = mix(cShade, cGear, 0.04 + 0.1 * smoothstep(0.35, 0.8, key + g * 0.3) + 0.5 * smoothstep(0.9, 1.3, spark + g * 0.2));
+    vec3 color = mix(cShade, cLight, smoothstep(0.34, 0.6, tone + g * 0.34));
     color = mix(color, cSpark, sheen);
+
     if (vRegion == ${Region.SUIT}) {
       float wave = sin(vPanel.x * 6.283185), panel = abs(vPanel.y - 0.5);
       float width = max(0.0, wave) * 0.159 + max(0.0, -wave) * 0.124;
       float tape = 1.0 - smoothstep(width - 0.01, width + 0.01, panel);
-      float seamLine = 1.0 - smoothstep(0.005, 0.015, abs(panel - 0.285));
-      color = mix(color, white, 0.36 * seamLine * smoothstep(0.02, 0.11, vPanel.x));
-      color = mix(color, paint, tape * smoothstep(0.006, 0.024, width));
+      color = mix(color, trim, tape * smoothstep(0.006, 0.024, width));
     } else if (vRegion == ${Region.HOOD} || vRegion == ${Region.RUBBER}) {
       color = rubber;
     } else if (vRegion == ${Region.GLASS}) {
-      // The reflection moves with the head. The white sun strip stays on the visor.
+      // A mirror: the dark room between two studio lights. It slides as the head turns
       vec2 d = abs(vPanel - 0.5);
-      float horizon = r.y + 0.018 * sin(r.x * 9.0 + uTime * 0.4);
-      float sky = smoothstep(-0.08, -0.03, horizon);
-      float band = 1.0 - smoothstep(0.005, 0.04, abs(horizon + 0.045));
-      float lens = 0.14 + 0.64 * sky + 0.4 * band - 0.45 * smoothstep(0.26, 0.53, d.y);
-      color = mix(cShade, cCobalt, clamp(lens + g * 0.045, 0.04, 1.0));
-      color = mix(color, cCobalt, 0.66 * pow(1.0 - facing, 1.5));
-      float glint = box(r.xy + vec2(r.y * 0.22, 0.0), vec2(-0.42, 0.59), vec2(0.06, 0.33), 0.025);
-      glint += 0.65 * box(r.xy, vec2(0.67, 0.26), vec2(0.017, 0.49), 0.025);
-      color = mix(color, cPaper, clamp(0.18 * studio + 0.86 * glint + 0.17 * fresnel, 0.0, 1.0));
-      float mount = smoothstep(0.34, 0.37, d.x - 0.047 * (vPanel.y - 0.5));
-      float border = smoothstep(0.46, 0.49, d.y);
-      color = mix(color, rubber, max(mount, border));
-      float strip = box(vec2(d.x - 0.025 * (vPanel.y - 0.84), vPanel.y), vec2(0.0, 0.844), vec2(0.365, 0.121), 0.006);
-      color = mix(color, white, strip);
+      float room = r.x + 0.34 * r.y + 0.03 * sin(r.y * 9.0 + uTime * 0.4);
+      color = mix(cVisor, cShade, cover(0.27 - abs(room - 0.42)));
+      color = mix(color, cSpark, cover(0.035 - abs(room - 0.52)));
+      // The brow carries the paint of the shell, between the side mounts
+      float mount = cover(d.x - 0.047 * (vPanel.y - 0.5) - 0.355), border = cover(d.y - 0.475);
+      color = mix(color, shell, cover(vPanel.y - 0.745));
+      color = mix(color, rubber, max(max(mount, border), stripe(vPanel.y - 0.735, 0.012)));
     } else if (vRegion == ${Region.GLOVE}) {
       float pad = abs(fract((vPanel.x - 0.2) * 3.6) - 0.5);
       float face = dot(vRestNormal, vec3(sign(vRest.x), 1.0, 0.0) * 0.707);
-      color = mix(rubber, white, smoothstep(0.0, 0.35, face) * (1.0 - smoothstep(0.31, 0.44, pad)) * smoothstep(0.1, 0.65, vPanel.y));
-      color = mix(color, paint, smoothstep(0.88, 0.94, vPanel.x) * smoothstep(0.65, 0.9, vPanel.y));
+      color = mix(rubber, gear, smoothstep(0.0, 0.35, face) * (1.0 - smoothstep(0.31, 0.44, pad)) * smoothstep(0.1, 0.65, vPanel.y));
+      color = mix(color, trim, smoothstep(0.88, 0.94, vPanel.x) * smoothstep(0.65, 0.9, vPanel.y));
       vec3 palm = vec3(abs(vRest.x), vRest.yz) - vec3(0.468, 0.22, 0.194);
       float along = dot(palm, vec3(0.43, -0.48, 0.76));
       float grip = along - 0.44 * abs(dot(palm, vec3(0.52, -0.55, -0.65)));
       float padLine = 1.0 - smoothstep(0.003, 0.004, abs(abs(grip - 0.052) - 0.008));
-      color = mix(color, white, padLine * 0.55 * (1.0 - smoothstep(0.0, 0.25, vPanel.y)));
+      color = mix(color, gear, padLine * (1.0 - smoothstep(0.0, 0.25, vPanel.y)));
     } else if (vRegion == ${Region.FIN_BLADE}) {
-      // The split blades carry the same pinstripe as the helmet.
       float rail = abs(2.0 * vPanel.y - 1.0);
-      vec3 blade = mix(white, rubber, smoothstep(0.84, 0.91, rail));
-      blade = mix(blade, rubber, 1.0 - smoothstep(0.18, 0.21, rail));
-      blade = mix(blade, paint, 1.0 - smoothstep(0.06, 0.09, rail));
-      color = mix(color, blade, smoothstep(0.32, 0.35, vPanel.x - 0.13 * rail));
-    } else if (vRegion == ${Region.WHITE}) {
-      color = white;
-    } else if (vRegion == ${Region.LIME}) {
-      color = paint;
+      vec3 blade = mix(gear, rubber, max(cover(rail - 0.87), stripe(rail, 0.2)));
+      blade = mix(blade, trim, stripe(rail, 0.08));
+      color = mix(color, blade, cover(vPanel.x - 0.13 * rail - 0.335));
+    } else if (vRegion == ${Region.GEAR}) {
+      color = gear;
+    } else if (vRegion == ${Region.TRIM}) {
+      color = trim;
     } else if (vRegion == ${Region.SHELL}) {
-      // s follows the circumference from the nose to the back. h follows the sloping lower rim.
+      vec2 print = livery((vRest - uSkull) * 1000.0);
+      color = mix(mix(shell, field, print.x), trim, print.y);
+      // Lacquer: the softbox shows on the crown, never under the chin
+      color = mix(color, cSpark, smoothstep(0.82, 0.92, spark + g * 0.1) * smoothstep(0.1, 0.25, vRestNormal.y));
+
+      // Two cooling slots below the visor and the rubber lip. h follows the raised lower rim
       float s = vPanel.y * 380.0, h = vPanel.x * 280.0 - 140.0;
-      vec3 blue = mix(cShade, cCobalt, 0.64 + 0.36 * lit);
-      float sweep = h - 0.067 * s;
-      float crest = max(52.0, min(83.0 + 0.06 * s, 18.0 + 1.04 * s));
-      color = mix(white, rubber, smoothstep(crest, crest + 1.0, h));
-      color = mix(color, paint, stripe(h - crest + 4.0, 2.5));
-      color = mix(color, paint, stripe(sweep - 56.0, 1.8) * smoothstep(38.0, 50.0, s));
-      // Concentric rings over the crown, with a clean black center.
-      color = mix(color, blue, stripe(h - 118.0, 4.4));
-      color = mix(color, paint, stripe(h - 124.0, 0.9));
-
-      // A block of lime around the temples meets the lower stripes at a swept corner.
-      float flank = smoothstep(112.0, 114.0, s - 0.26 * h);
-      color = mix(color, paint, stripe(sweep + 11.0, 33.0) * flank);
-      color = mix(color, rubber, stripe(sweep - 26.0, 2.3) * flank);
-      float fin = smoothstep(229.0, 230.0, s - h * 0.74);
-      color = mix(color, blue, stripe(sweep + 28.0, 13.0) * fin);
-      color = mix(color, white, stripe(sweep + 13.0, 0.9) * fin);
-
-      // Split color bands and a sharp return around the chin bar.
-      float cut = s - (h + 80.0) * 0.33;
-      float stepDown = clamp((s - 40.0) * 0.79, 0.0, 9.0) * (1.0 - smoothstep(68.0, 78.0, s));
-      color = mix(color, rubber, stripe(h + 80.0 + stepDown, 3.0));
-      color = mix(color, rubber, stripe(h + 100.0, 20.0) * smoothstep(68.0, 69.0, cut));
-      color = mix(color, paint, stripe(h + 87.0, 5.5) * smoothstep(97.0, 98.0, cut));
-      color = mix(color, blue, stripe(h + 61.0, 12.0) * smoothstep(152.0, 153.0, cut));
-      color = mix(color, white, stripe(abs(cut - 175.0) - 7.0, 2.1) * stripe(h + 61.0, 14.0));
-      color = mix(color, rubber, stripe(cut - 81.0, 13.0) * stripe(h + 78.0, 42.0));
-      color = mix(color, paint, stripe(cut - 100.0, 4.5) * stripe(h + 61.0, 31.5));
-      color = mix(color, white, stripe(cut - 95.0, 0.9) * stripe(h + 61.0, 31.5));
-      color = mix(color, blue, stripe(h + 110.0, 8.0) * stripe(cut - 220.0, 46.0));
-
-      // Mesh behind the two inset cooling slots, just below the visor.
-      vec2 p = vec2(s - 38.0, h + 48.0);
-      float vent = length(max(abs(p) - vec2(15.0, 2.5 - 0.09 * p.x), 0.0));
-      vec2 wire = abs(fract(p * 0.52) - 0.5);
-      float weave = mix(smoothstep(0.29, 0.44, max(wire.x, wire.y)), 0.45, smoothstep(0.6, 2.0, fwidth(p.x)));
-      color = mix(color, rubber, 0.36 * stripe(vent - 2.7, 0.55));
-      color = mix(color, mix(cShade, white, 0.07 + 0.27 * weave), 1.0 - smoothstep(1.7, 2.9, vent));
-      color = mix(color, cPaper, sheen * 0.27);
-      color = mix(rubber, color, smoothstep(-123.0, -121.0, h));
+      vec2 slot = vec2(s - 38.0, h + 48.0);
+      float vent = length(max(abs(slot) - vec2(15.0, 2.5 - 0.09 * slot.x), 0.0));
+      color = mix(color, cShade, cover(2.6 - vent));
+      color = mix(color, rubber, cover(-119.0 - h));
     } else if (vRegion == ${Region.DIAL}) {
-      // Depth gauge, with ticks on the outer bezel and a high-visibility needle.
+      // Depth gauge, with ticks on the outer bezel and a high-visibility needle
       vec2 p = 2.0 * vPanel - 1.0;
       float rad = length(p), a = atan(p.y, p.x + 0.00001);
       float ticks = step(0.78, rad) * step(rad, 0.98) * step(0.66, fract(a * 3.82));
-      color = mix(cShade, white, ticks);
-      color = mix(color, cCobalt, step(0.48, rad) * step(rad, 0.68) * smoothstep(-1.6, -1.5, a));
+      color = mix(cShade, gear, ticks);
+      color = mix(color, cVisor, step(0.48, rad) * step(rad, 0.68) * smoothstep(-1.6, -1.5, a));
       float needle = box(vec2(p.x + 0.58 * p.y, p.y), vec2(0.0, 0.26), vec2(0.05, 0.36), 0.02);
-      color = mix(color, paint, max(needle, 1.0 - smoothstep(0.13, 0.16, rad)));
+      color = mix(color, trim, max(needle, 1.0 - smoothstep(0.13, 0.16, rad)));
     } else if (vRegion == ${Region.WEBBING}) {
-      float selvage = abs(vPanel.x - 0.5);
-      color = mix(white, rubber, smoothstep(0.407, 0.456, selvage));
-      color = mix(color, rubber, 0.42 * (1.0 - smoothstep(0.006, 0.03, abs(selvage - 0.346))));
-      float row = abs(vRest.y - 0.385) * 24.0;
-      float stitch = min(abs(row - selvage), abs(row - 0.35));
-      color = mix(color, rubber, 0.52 * step(max(row, selvage), 0.37) * (1.0 - smoothstep(0.008, 0.03, stitch)));
+      color = mix(gear, rubber, cover(abs(vPanel.x - 0.5) - 0.42));
     }
     color = mix(color, mix(cShade, cLight, over), edge * 0.88);
     gl_FragColor = vec4(color, 1.0);
@@ -218,9 +204,12 @@ const SKIN_FRAGMENT = /* glsl */ `
 
 const LINES_FRAGMENT = /* glsl */ `
   ${COMMON}
+  uniform vec3 cVisor;
   varying vec3 vNormal, vRest, vRestNormal, vView, vBody;
   flat varying int vRegion;
   void main() {
+    // The visor stays solid: it gives the figure a face
+    if (vRegion == ${Region.GLASS} && gl_FrontFacing) { gl_FragColor = vec4(cVisor, uFade); return; }
     // Horizontal sections through the body, like the levels on a map
     float h = (vBody.y + vBody.z * 0.22) * 46.0 - uTime * 0.6, d = abs(fract(h) - 0.5) / max(fwidth(h), 1e-4);
     float cut = 1.0 - smoothstep(0.55 * uUnit - 0.5, 0.55 * uUnit + 0.7, 0.5 / max(fwidth(h), 1e-4) - d);
@@ -299,6 +288,14 @@ const MASK_FRAGMENT = /* glsl */ `
 
 function seeded(seed: number) {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** Center of the helmet, found from its highest and foremost points (see `shell` in gen-diver.ts). */
+function skullCenter(geometry: THREE.BufferGeometry) {
+  const p = geometry.getAttribute("position"), region = geometry.getAttribute("_region");
+  let top = -Infinity, front = -Infinity;
+  for (let i = 0; i < p.count; i++) if (region.getX(i) === Region.SHELL) { top = Math.max(top, p.getY(i)); front = Math.max(front, p.getZ(i)); }
+  return new THREE.Vector3(0, top - 0.135, front - 0.156);
 }
 
 /** Even cloud of points over the surface; each keeps the bones of the nearest corner. */
@@ -411,7 +408,8 @@ export class Diver {
     this.shared = {
       uBones: { value: this.matrices }, uTime: { value: 0 }, uUnit: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) }, uInk: { value: null }, uSwap: { value: new THREE.Vector2(1, 0) }, uDrift: { value: 0 }, uMargin: { value: 0 },
       cShade: { value: new THREE.Vector3() }, cLight: { value: new THREE.Vector3() }, cSpark: { value: new THREE.Vector3() }, cLine: { value: new THREE.Vector3() },
-      cPaper: { value: null }, cCobalt: { value: null }, cLime: { value: null },
+      cShell: { value: new THREE.Vector3() }, cField: { value: new THREE.Vector3() }, cTrim: { value: new THREE.Vector3() }, cVisor: { value: new THREE.Vector3() }, cGear: { value: new THREE.Vector3() },
+      uPrint: { value: 0 }, uSkull: { value: skullCenter(geometry) },
     };
     const material = (layer: number, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) => {
       const m = new THREE.ShaderMaterial({ vertexShader, fragmentShader, toneMapped: false, ...extra });

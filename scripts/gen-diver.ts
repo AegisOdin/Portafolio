@@ -9,7 +9,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SUIT, HOOD, GLASS, GLOVE, FIN_BLADE, WHITE, RUBBER, LIME, SHELL, DIAL, WEBBING } from "../src/lib/liquid/regions.ts";
+import { SUIT, HOOD, GLASS, GLOVE, FIN_BLADE, GEAR, RUBBER, TRIM, SHELL, DIAL, WEBBING } from "../src/lib/liquid/regions.ts";
 
 type Vec = [number, number, number];
 const [folder, output = "src/assets/diver.glb"] = process.argv.slice(2);
@@ -385,19 +385,19 @@ for (const s of [-1, 1]) {
   // Visor pivots, tear-off posts and a lower latch just under the edge of the shield.
   const pivot = shield(s * 1.55, 16), side: Vec = [s, 0, 0];
   lathe(pivot, side, [[-7, 14], [2, 14], [4, 12]], helmet, RUBBER);
-  lathe(pivot, side, [[3, 9], [5, 9], [6, 8]], helmet, WHITE);
+  lathe(pivot, side, [[3, 9], [5, 9], [6, 8]], helmet, GEAR);
   lathe(pivot, side, [[5, 4], [6.5, 4]], helmet, RUBBER, 6);
   const stud = shield(1.35 * s, -6), out: Vec = [s, 0, 0.23];
   lathe(stud, out, [[-4, 7], [2, 7], [3, 5]], helmet, RUBBER, 16);
-  lathe(stud, out, [[2, 3], [5, 3], [6, 4]], helmet, WHITE, 16);
+  lathe(stud, out, [[2, 3], [5, 3], [6, 4]], helmet, GEAR, 16);
   const latch = shield(s * 1.06, -36), axis: Vec = [s, -0.05, 0.49];
-  strap([shield(s * 1.1, -38, 0), shield(s * 1.2, -32, 1)], vertical, 15, 7, helmet, WHITE);
+  strap([shield(s * 1.1, -38, 0), shield(s * 1.2, -32, 1)], vertical, 15, 7, helmet, GEAR);
   lathe(latch, axis, [[-8, 12], [1, 13], [4, 11]], helmet, RUBBER);
-  lathe(latch, axis, [[3, 9], [6, 9], [7, 7]], helmet, LIME);
+  lathe(latch, axis, [[3, 9], [6, 9], [7, 7]], helmet, TRIM);
   // Rear tether anchors.
   const anchor = onHead(95 * s, -56, -65), normal: Vec = [s, -0.15, -0.5];
   lathe(anchor, normal, [[-6, 12], [3, 12], [5, 10]], helmet, RUBBER, 16);
-  lathe(anchor, normal, [[4, 6], [7, 6], [8, 9], [11, 9]], helmet, WHITE, 16);
+  lathe(anchor, normal, [[4, 6], [7, 6], [8, 9], [11, 9]], helmet, GEAR, 16);
   lathe(anchor, normal, [[10, 3], [11.5, 3]], helmet, RUBBER, 6);
 }
 
@@ -417,11 +417,11 @@ for (const s of [-1, 1]) {
   const side = (x: number, y: number, z: number) => mm(s * x, y, z);
   // The upper loop goes over the shoulder and carries a compact cylinder.
   const tank = side(71, 361, -136);
-  lathe(tank, vertical, [[-187, 39], [-179, 54], [-163, 61], [154, 61], [175, 56], [190, 43], [198, 24]], vest, WHITE);
+  lathe(tank, vertical, [[-187, 39], [-179, 54], [-163, 61], [154, 61], [175, 56], [190, 43], [198, 24]], vest, GEAR);
   lathe(tank, vertical, [[-191, 47], [-185, 58], [-175, 62], [-156, 62]], vest, RUBBER);
   for (const y of [-104, 99]) lathe(tank, vertical, [[y - 16, 63], [y + 16, 63]], vest, RUBBER);
   lathe(tank, vertical, [[196, 26], [209, 26], [214, 17], [237, 17]], vest, RUBBER, 16);
-  lathe(tank, vertical, [[213, 19], [219, 19]], vest, LIME, 16);
+  lathe(tank, vertical, [[213, 19], [219, 19]], vest, TRIM, 16);
 
   strap([side(73, 88, 113), side(86, 160, 135), side(110, 265, 115), side(115, 344, 124),
     side(99, 410, 149), side(89, 475, 145), side(94, 530, 115), side(96, 569, 76), side(97, 593, 51),
@@ -429,17 +429,17 @@ for (const s of [-1, 1]) {
     across, 40, 16, harness, WEBBING);
   // Shoulder sliders and waist keepers
   strap([side(93, 519, 125), side(96, 546, 101)], across, 52, 24, harness, RUBBER);
-  strap([side(95, 534, 128), side(96, 545, 118)], across, 38, 10, harness, WHITE);
+  strap([side(95, 534, 128), side(96, 545, 118)], across, 38, 10, harness, GEAR);
   strap([side(76, 73, 132), side(76, 117, 132)], across, 46, 19, belt, RUBBER);
-  strap([side(76, 82, 143), side(76, 108, 143)], across, 31, 7, belt, WHITE);
+  strap([side(76, 82, 143), side(76, 108, 143)], across, 31, 7, belt, GEAR);
 }
 lathe(mm(0, 587, -136), across, [[-73, 9], [73, 9]], vest, RUBBER, 12);
 strap([mm(0, 218, -85), mm(0, 509, -85)], across, 182, 32, vest, RUBBER);
-strap([mm(-99, 470, 144), mm(-60, 470, 154), mm(0, 470, 157), mm(60, 470, 154), mm(99, 470, 144)], vertical, 35, 14, vest, WHITE);
+strap([mm(-99, 470, 144), mm(-60, 470, 154), mm(0, 470, 157), mm(60, 470, 154), mm(99, 470, 144)], vertical, 35, 14, vest, GEAR);
 function buckle(y: number, z: number, w: Map<number, number>) {
   strap([mm(-42, y, z), mm(42, y, z)], vertical, 51, 19, w, RUBBER);
-  for (const s of [-1, 1]) strap([mm(21 * s, y, z + 9), mm(34 * s, y, z + 9)], vertical, 49, 11, w, WHITE);
-  strap([mm(-22, y, z + 13), mm(22, y, z + 13)], vertical, 26, 11, w, LIME);
+  for (const s of [-1, 1]) strap([mm(21 * s, y, z + 9), mm(34 * s, y, z + 9)], vertical, 49, 11, w, GEAR);
+  strap([mm(-22, y, z + 13), mm(22, y, z + 13)], vertical, 26, 11, w, TRIM);
   strap([mm(-5, y, z + 19), mm(5, y, z + 19)], vertical, 20, 4, w, RUBBER);
 }
 buckle(470, 162, vest);
@@ -450,18 +450,18 @@ for (const side of ["L", "R"]) {
   const shin = boneIndex.get(`lowerleg01.${side}`)!, foot = bones[boneIndex.get(`foot.${side}`)!].at;
   const ankle = add(foot, mm(side === "L" ? 7 : -7, 0, 5)), down = sub(foot, bones[shin].at), boot = only([shin, 1]);
   lathe(ankle, down, [[-69, 33], [-62, 42], [-18, 45], [-11, 40]], boot, RUBBER, 18);
-  lathe(ankle, down, [[-55, 44], [-28, 46]], boot, WHITE, 18);
-  lathe(ankle, down, [[-25, 46], [-19, 46]], boot, LIME, 18);
+  lathe(ankle, down, [[-55, 44], [-28, 46]], boot, GEAR, 18);
+  lathe(ankle, down, [[-25, 46], [-19, 46]], boot, TRIM, 18);
 
   const forearm = boneIndex.get(`lowerarm02.${side}`)!, wrist = bones[boneIndex.get(`wrist.${side}`)!].at;
   const axis = norm(sub(wrist, bones[forearm].at)), cuff = only([forearm, 1]);
   lathe(wrist, axis, [[-74, 30], [-68, 37], [-9, 33], [5, 32], [13, 24]], cuff, RUBBER);
-  lathe(wrist, axis, [[-62, 36], [-60, 38], [-20, 35], [-18, 33]], cuff, WHITE);
-  lathe(wrist, axis, [[-13, 35], [-7, 34]], cuff, LIME);
+  lathe(wrist, axis, [[-62, 36], [-60, 38], [-20, 35], [-18, 33]], cuff, GEAR);
+  lathe(wrist, axis, [[-13, 35], [-7, 34]], cuff, TRIM);
   if (side === "L") {
     const up = norm(cross(axis, forward)), mount = add(add(wrist, axis, -0.041), up, 0.033);
     lathe(mount, up, [[-12, 31], [1, 34], [9, 33], [12, 30]], cuff, RUBBER);
-    lathe(mount, up, [[10, 30], [15, 30], [17, 28]], cuff, LIME);
+    lathe(mount, up, [[10, 30], [15, 30], [17, 28]], cuff, TRIM);
     lathe(mount, up, [[17, 26], [18, 25]], cuff, DIAL, 32);
   }
 }
@@ -483,7 +483,7 @@ for (const side of ["L", "R"]) {
     const a = v * Math.PI * 2, y = y0 + (u - 0.5) * 0.04, edge = Math.min(u, 1 - u) * 2;
     const weight = [2.2, 3, -3, -2.2].some((c) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) < 0.24) ? 1 : 0;
     const r = reach(a, y) + mix(-0.004, 0.006 + weight * 0.014, smooth(0, 0.35, edge));
-    return { p: [Math.sin(a) * r, y + (u - 0.5) * weight * 0.018, Math.cos(a) * r], w: belt, r: WHITE };
+    return { p: [Math.sin(a) * r, y + (u - 0.5) * weight * 0.018, Math.cos(a) * r], w: belt, r: GEAR };
   }, true);
 }
 
